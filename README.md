@@ -1,5 +1,7 @@
 # Scout 1:24 kit builder
 
+**Try it: https://natefox.github.io/scout-kit-builder/**
+
 A one-page website for building your own 1:24 scale Scout Traveler or Terra. Pick the colors, the options and your print bed size, look at the truck
 in 3D, and download one 3mf with every plate laid out and grouped by color.
 
@@ -41,6 +43,16 @@ That opens the page in your browser. Ctrl+C in the terminal stops it.
 
 These files are generated from a separate CAD project, so a change made here is overwritten by the next update.
 
+## License
+
+The parts, the page and the kits it makes are under [CC BY-NC-SA 4.0](LICENSE). You can print, share and change them, as long as you
+
+- name this project and link to it,
+- do not sell the parts, the files or prints of them, and
+- share your changes under the same license.
+
+three.js in `js/vendor/` is not ours and has its own MIT license.
+
 ## Not official
 
-This is a fan project. It is not made, endorsed or sponsored by Scout Motors. "Scout", "Traveler" and "Terra" belong to their owners.
+This is a fan project. It is not made, endorsed or sponsored by Scout Motors. "Scout", "Traveler" and "Terra" belong to their owners, and the license above does not cover them.

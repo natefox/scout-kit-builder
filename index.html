@@ -298,7 +298,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
     </section>
     
     <section class="sec" id="aboutSec">
-      <p class="foot">Unofficial fan project, not made or endorsed by Scout Motors. The plates are set up for a 0.4 nozzle, in OrcaSlicer.</p>
+      <p class="foot">Unofficial fan project, not made or endorsed by Scout Motors. The plates are set up for a 0.4 nozzle, in OrcaSlicer. The parts are free to share and change, but not to sell: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
     </section>
     
   </aside>
@@ -533,7 +533,7 @@ const INLINE_BIN = "";
   const finishes = M.finishes || [];
   const S = {
     vehicle: VEHS[0], mode: "asm", plates: false, view: "iso", cam: null,
-    explode: 0, step: LAST, ref: false, xray: false, refop: 22, edges: true, spin: false, overhang: true,
+    explode: 0, step: LAST, xray: false, edges: true, spin: false, overhang: true,
     section: false, secAxis: "x", secFlip: false, secPos: 0,
     finish: "standard", sel: null, solo: new Set(), hide: new Set(), filter: "", ui: true,
   };
@@ -715,23 +715,6 @@ const INLINE_BIN = "";
   const bedOnly = (p) => /^fit/i.test(p.group);   // fit-test coupons exist only on the print bed / print list
   const visible = (p) => shownVehs().includes(p.vehicle) && inKit(p) && !bedOnly(p) && p.on && !S.hide.has(p.key) && p.step <= S.step && (!S.solo.size || S.solo.has(p.key));
 
-  // ---------- reference ghosts ----------
-  const REFCOL = { body: "#5b8fd6", black: "#40464c", grey: "#8a9096", glass: "#9cc3e0", wheels: "#2c3034", headlights: "#f4f0d0", taillights: "#d04040", metal: "#b0b4b8", mirrors: "#40464c" };
-  const refMats = [];
-  const refGroups = {};
-  function ensureRefs() {
-    for (const v of VEHS) {
-      if (refGroups[v]) continue;
-      const g = new THREE.Group();
-      for (const r of M.refs || []) {
-        const m = new THREE.MeshStandardMaterial({ color: REFCOL[r.group] || "#7a9cc6", transparent: true, opacity: S.refop / 100, depthWrite: false, side: THREE.DoubleSide, roughness: 0.7 });
-        refMats.push(m);
-        const mesh = new THREE.Mesh(geom(r.g), m); mesh.renderOrder = 3; g.add(mesh);
-      }
-      refGroups[v] = g; vgroup[v].add(g);
-    }
-  }
-
   // ---------- step-in animation ----------
   let stepAnim = null;   // {t0, step}
   // ms per part in a step (Part.seq); how high the body stands off the chassis, and the top (window frame + glass + roof) off the body, while each is built up
@@ -787,8 +770,6 @@ const INLINE_BIN = "";
       const side = S.section || p.mat.transparent ? THREE.FrontSide : THREE.DoubleSide;
       if (p.mat.side !== side) { p.mat.side = side; p.mat.needsUpdate = true; }
     }
-    for (const v of VEHS) if (refGroups[v]) refGroups[v].visible = S.ref;
-    for (const m of refMats) { m.opacity = S.refop / 100; m.clippingPlanes = cp; }
   }
   // outlines are pulled 0.15 % toward the camera so they win over their own faces. (Pushing the faces back with polygonOffset grows with a
   // face's slope: hair-thin slivers went behind the interior, which then showed as dark dots in rows on the paint.)
@@ -969,7 +950,6 @@ const INLINE_BIN = "";
     const b = new THREE.Box3();
     for (const p of P) if (p.node.visible) b.expandByObject(p.node);
     if (b.isEmpty()) for (const p of P) if (shownVehs().includes(p.vehicle)) b.expandByObject(p.node);
-    if (S.ref) for (const v of shownVehs()) if (refGroups[v]) b.expandByObject(refGroups[v]);
     return b;
   }
   function applySection() {
@@ -1057,8 +1037,6 @@ const INLINE_BIN = "";
     if (S.sel) h.set("sel", short(S.sel));
     if (S.solo.size) h.set("solo", [...S.solo].map(short).join(","));
     if (S.hide.size) h.set("hide", [...S.hide].map(short).join(","));
-    if (S.ref) h.set("ref", "1");
-    if (S.ref && S.refop !== DEF.refop) h.set("refop", S.refop);
     if (S.xray) h.set("xray", "1");
     if (S.section) h.set("section", (S.secFlip ? "-" : "") + S.secAxis + ":" + S.secPos);
     if (!S.edges) h.set("edges", "0");
@@ -1097,7 +1075,7 @@ const INLINE_BIN = "";
     S.plates = g("plates") === "1";
     S.explode = Math.max(0, Math.min(100, +(g("explode") || 0)));
     S.step = g("step") ? Math.max(0, Math.min(LAST, +g("step") - 1)) : LAST;
-    S.ref = g("ref") === "1"; if (g("refop")) S.refop = +g("refop"); S.xray = g("xray") === "1";
+    S.xray = g("xray") === "1";
     S.edges = g("edges") !== "0"; S.spin = g("spin") === "1"; S.overhang = g("overhang") !== "0";
     S.ui = g("ui") !== "0";
         TAB = Math.max(1, Math.min(3, +g("tab") || 1)); S.overhang = false;
@@ -1118,7 +1096,6 @@ const INLINE_BIN = "";
     S.view = DIRS[g("view")] ? g("view") : "iso";
     S.cam = g("cam") ? g("cam").split(",").map(Number) : null;
     if (S.cam && (S.cam.length !== 6 || S.cam.some(isNaN))) S.cam = null;
-    if (S.ref) ensureRefs();
     refresh(true);
     const ms = (g("measure") || "").split(",").map(Number);   // measure=x1,y1,z1,x2,y2,z2 (world mm) for scripted shots
     if (ms.length === 6 && !ms.some(isNaN)) { setMeasure(true); addMeasure(new THREE.Vector3(ms[0], ms[1], ms[2])); addMeasure(new THREE.Vector3(ms[3], ms[4], ms[5])); }
