@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Pick a truck, its options and the filaments you own, and download a print-ready 3mf of a 1:24 scale Scout.">
+<meta name="description" content="Pick a truck, its options and colors, and download print-ready plates of a 1:24 scale Scout.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b84c14'/%3E%3Cpath d='M5 20v-5l5-1 3-5h8l3 5h3v6z' fill='%23fff'/%3E%3Ccircle cx='10' cy='21' r='3.4' fill='%231c211f'/%3E%3Ccircle cx='22' cy='21' r='3.4' fill='%231c211f'/%3E%3C/svg%3E">
 <style>* { box-sizing: border-box; } body { margin: 0; }</style>
 <title>Scout 1:24 kit builder</title>
@@ -274,6 +274,8 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
     <div class="pane" id="pane3">
       <section class="sec"><h2>Print bed</h2><div class="seg" id="prSeg" role="group" aria-label="Print bed size"><button data-bed="large">Large, 250 x 250</button><button data-bed="small">Small, 180 x 180</button></div>
         <p class="foot" id="bedNote" style="margin:8px 0 0"></p></section>
+      <section class="sec"><h2>Slicer</h2><div class="seg" id="slSeg" role="group" aria-label="The slicer you use"><button data-app="bambu">Bambu Studio / Orca</button><button data-app="other">PrusaSlicer / Other</button></div>
+        <p class="foot" id="appNote" style="margin:8px 0 0"></p></section>
       <section class="sec" id="getSec" aria-live="polite"><h2>Your kit</h2><div id="get"></div><p class="foot" id="getMsg" hidden></p></section>
     </div>
     <div class="wnav" id="wnav"><button class="btn" id="wback">Back</button><button class="btn primary" id="wnext">Next</button></div>
@@ -307,7 +309,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
     </section>
     
     <section class="sec" id="aboutSec">
-      <p class="foot">Unofficial fan project, made with AI and not connected to Scout Motors in any way. The plates are set up for a 0.4 nozzle, in OrcaSlicer. The parts are free to share and change, but not to sell: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
+      <p class="foot">Unofficial fan project, made with AI and not connected to Scout Motors in any way. The plates are set up for a 0.4 nozzle. The parts are free to share and change, but not to sell: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
     </section>
     
   </aside>
@@ -591,7 +593,7 @@ const INLINE_BIN = "";
     return (Array.isArray(list) ? list : []).filter((f) => f && /^#[0-9a-f]{6}$/i.test(f.hex || f.colour || "")).slice(0, 24)
       .map((f) => ({ hex: (f.hex || f.colour).toLowerCase(), mat: MATS[f.mat || f.material] ? f.mat || f.material : "PETG", name: String(f.name || "").slice(0, 40), clear: !!f.clear }));
   }
-  let TAB = 1;
+  let TAB = 1, APP = "bambu";       // APP: the slicer to pack for, "bambu" (and Orca) or "other"
   let C = defaultConfig();
   const LS_KEY = "scout-kit-builder-v2";
   function loadConfig(obj) {   // accepts kit.json shape or the internal shape; ignores unknown keys
@@ -1079,7 +1081,7 @@ const INLINE_BIN = "";
     if (Object.keys(C.map).length) h.set("map", Object.entries(C.map).map(([k, v]) => k + ":" + v).join(","));
     if (S.finish !== DEF.finish) h.set("finish", S.finish);
     if (!S.ui) h.set("ui", "0");
-        if (TAB > 1) h.set("tab", TAB);
+        if (TAB > 1) h.set("tab", TAB); if (APP !== "bambu") h.set("slicer", APP);
     const th = document.documentElement.dataset.theme; if (H0.get("theme") && th) h.set("theme", th);
     return h.toString().replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/\+/g, "%20");
   }
@@ -1105,7 +1107,7 @@ const INLINE_BIN = "";
     S.xray = g("xray") === "1";
     S.edges = g("edges") !== "0"; S.spin = g("spin") === "1"; S.overhang = g("overhang") !== "0";
     S.ui = g("ui") !== "0";
-        TAB = Math.max(1, Math.min(3, +g("tab") || 1)); S.overhang = false;
+        TAB = Math.max(1, Math.min(3, +g("tab") || 1)); APP = g("slicer") === "other" ? "other" : "bambu"; S.overhang = false;
     const sec = g("section");
     if (sec) { const m = sec.match(/^(-?)([xyz]):?(-?[\d.]+)?$/); if (m) { S.section = true; S.secFlip = !!m[1]; S.secAxis = m[2]; S.secPos = +(m[3] || 0); } }
     else S.section = false;
@@ -1174,7 +1176,7 @@ const INLINE_BIN = "";
   function configChanged(rebuild = true) { saveConfig(); applyHow(); update(rebuild); }
   function renderConfig() {
     $("opts").innerHTML = Object.entries(OPTIONS).filter(([k]) => k !== "plate" && (k !== "spare" || S.vehicle !== "terra")).map(([k, o]) => `<div class="opt"><span class="olbl">${esc((OPT_NAME[k] || k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>
-      <div class="seg wrap" role="group" aria-label="${esc(k)}">${Object.keys(o.variants).map((v) => `<button data-opt="${esc(k)}" data-variant="${esc(v)}" aria-pressed="${C.options[k] === v}">${esc(v)}</button>`).join("")}</div>
+      <div class="seg wrap" role="group" aria-label="${esc(k)}">${Object.keys(o.variants).map((v) => `<button data-opt="${esc(k)}" data-variant="${esc(v)}" aria-pressed="${C.options[k] === v}">${v === "ams" ? "multi-color" : v === "paint" ? "paint pen" : esc(v)}</button>`).join("")}</div>
       <span class="odesc">${esc(o.variants[C.options[k]] || "")}${k === "lights" || P.some((p) => p.option === k) ? "" : " · no parts built for this option yet"}</span></div>`).join("") || `<p class="foot">No kit options yet.</p>`;
     $("matSeg").innerHTML = RIGID.map((m) => `<button data-mat="${m}" aria-pressed="${C.material === m}">${m}</button>`).join("");
       }
@@ -1220,10 +1222,15 @@ const INLINE_BIN = "";
     $("wback").hidden = TAB === 1; $("wnext").hidden = TAB === LAST_TAB; $("wnext").textContent = NEXT[TAB] || "";
     if (!$("picks").contains(document.activeElement) || document.activeElement.type !== "color") renderPicks();
     document.querySelectorAll("#prSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bed === C.options.plate)));
-    $("bedNote").textContent = C.options.plate === "small" ? `For beds from 180 x 180 mm, like a Bambu A1 mini, and for anything under 250 mm. ${S.vehicle === "terra" ? "The chassis comes" : S.vehicle === "both" ? "Both chassis and the Traveler's body come" : "The chassis and the body come"} in two halves that you glue together.`
-      : "For beds of 250 x 250 mm and up, like the Bambu A1, P1, P2S and X1. Every part prints in one piece.";
+    $("bedNote").textContent = C.options.plate === "small" ? `For beds from 180 x 180 mm, like a Bambu A1 mini, and for anything under 250 mm, like a Prusa MK4 or an Ender 3. ${S.vehicle === "terra" ? "The chassis comes" : S.vehicle === "both" ? "Both chassis and the Traveler's body come" : "The chassis and the body come"} in two halves that you glue together.`
+      : "For beds of 250 x 250 mm and up, like the Bambu A1, P1, P2S and X1 or a Prusa XL. Every part prints in one piece.";
+    document.querySelectorAll("#slSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.app === APP)));
+    $("appNote").textContent = APP === "other" ? "For PrusaSlicer, Cura and the rest: a zip with one plain 3mf per plate and a list of the settings. PrusaSlicer reads the settings from the files, in the others you set them yourself."
+      + (C.options.lights === "ams" ? " In Cura, go back to Options and choose the paint pen for the lights: it does not see them as separate parts." : "")
+      : "One project file with every plate and all the settings. It should also open in slicers made from OrcaSlicer, like the ones from Creality, Elegoo, Anycubic and QIDI.";
     renderGet();
   }
+  $("slSeg").onclick = (e) => { const b = e.target.closest("[data-app]"); if (b) { APP = b.dataset.app; renderWizard(); syncHash(); } };
   $("prSeg").onclick = (e) => { const b = e.target.closest("[data-bed]"); if (b) { C.options.plate = b.dataset.bed; configChanged(); } };
   function goTab(t) { TAB = t; $("plates").hidden = true; renderWizard(); syncHash(); $("panel").scrollTop = 0; if (innerWidth <= 760) $("panel").scrollIntoView({ block: "start" }); }
   $("wsteps").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) goTab(+b.dataset.tab); };
@@ -1238,7 +1245,7 @@ const INLINE_BIN = "";
     $("get").innerHTML = shownVehs().map((v) => {
       try {
         const { its, plan } = lastPlan[v] = packed(v), g = P.filter((p) => p.vehicle === v && printed(p) && !bedOnly(p)).reduce((a, p) => a + gramsOf(p), 0);
-        return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${plan.plates.length} plates, ${its.length} pieces, at most ${Math.ceil(g / 10) * 10} g of filament</small></span><button class="btn primary" data-get="${v}">Download 3mf</button></div>`;
+        return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${plan.plates.length} plates, ${its.length} pieces, at most ${Math.ceil(g / 10) * 10} g of filament</small></span><button class="btn primary" data-get="${v}">Download ${APP === "other" ? "zip" : "3mf"}</button></div>`;
       } catch (e) { return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${esc(e.message)}</small></span></div>`; }
     }).join("") + `<button class="btn" id="platesBtn" style="margin-top:12px">See what is on each plate</button>`;
     $("platesBtn").onclick = () => { $("plates").hidden = false; renderPlates(); };
@@ -1247,8 +1254,10 @@ const INLINE_BIN = "";
   function renderPlates() {
     const tpu = shownVehs().some((v) => lastPlan[v].plan.slots.some((k) => k.endsWith("|TPU")));
     $("platesBody").innerHTML = `<h3>What to do next</h3><ol>
-        <li>Open the file in OrcaSlicer. It is set up for a Bambu Lab ${C.options.plate === "small" ? "A1 mini" : "P2S"} with a 0.4 nozzle: if yours is another printer, choose it there first.</li>
-        <li>Match each filament in the file to the spool you load.${tpu ? " TPU goes on the outside spool, not through the AMS." : ""}</li>
+        ${APP === "other" ? `<li>Unzip it and open the plates one at a time, with your own profiles for your printer and filament.</li>
+        <li>Check the settings against READ_ME_FIRST.txt. It also says which color to load for each plate.${tpu ? " The tires are TPU." : ""}</li>`
+        : `<li>Open the file in Bambu Studio or OrcaSlicer. It starts out as a Bambu Lab ${C.options.plate === "small" ? "A1 mini" : "P2S"} with a 0.4 nozzle: if yours is another printer, choose it there. The parts keep their own layers, walls, infill and supports.</li>
+        <li>The filaments are set to Generic. Choose the brand you have, and match each one to the spool you load.${tpu ? " TPU goes on the outside spool, not through an AMS." : ""}</li>`}
         <li>Slice every plate and look for warnings before you print, above all on the body and the chassis.</li>
         <li>Print, then use Play build on this page to see the order the parts go together.</li></ol>`
       + shownVehs().map((v) => { const { its, plan } = lastPlan[v];
@@ -1260,14 +1269,15 @@ const INLINE_BIN = "";
   $("get").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-get]"); if (!b || busy) return;
     const v = b.dataset.get, say = (t) => { $("getMsg").hidden = !t; $("getMsg").textContent = t; };
-    const name = `scout_${v}_kit${C.options.plate === "small" ? "_small_bed" : ""}.3mf`;
+    const other = APP === "other", base = `scout_${v}_kit${C.options.plate === "small" ? "_small_bed" : ""}`, name = base + (other ? "_plates.zip" : ".3mf");
     busy = true; $("get").querySelectorAll("button").forEach((x) => { x.disabled = true; });
     try {
       const { pd, its, plan } = packed(v), need = ScoutPack.meshPaths(its).filter((p) => !MESH[p]); let got = 0;
       say("Loading the parts...");
       await Promise.all(need.map(async (p) => { const r = await fetch(p); if (!r.ok) throw new Error(`${p} ${r.status}`); MESH[p] = await ScoutPack.mesh(new Uint8Array(await r.arrayBuffer())); say(`Loading the parts: ${++got} of ${need.length}`); }));
-      const z = await ScoutPack.build(pd, its, MESH, plan, (f) => say(`Packing the plates: ${Math.round(f * 100)}%`));
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "model/3mf" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      const pct = (f) => say(`Packing the plates: ${Math.round(f * 100)}%`);
+      const z = other ? await ScoutPack.plain(pd, its, MESH, plan, { title: `Scout ${VNAME[v].replace(/^Scout /, "")}, 1:24 scale kit`, link: location.href.split("#")[0], folder: base + "_plates" }, pct) : await ScoutPack.build(pd, its, MESH, plan, pct);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: other ? "application/zip" : "model/3mf" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       say(`Saved ${name}, ${(z.length / 1e6).toFixed(1)} MB.`); $("plates").hidden = false; document.documentElement.dataset.got = `${v}:${z.length}`;
     } catch (err) { say("That did not work: " + err.message); }
     busy = false; renderGet();

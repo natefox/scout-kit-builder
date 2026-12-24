@@ -3,7 +3,8 @@
 **Try it: https://natefox.github.io/scout-kit-builder/**
 
 A one-page website for building your own 1:24 scale Scout Traveler or Terra. Pick the colors, the options and your print bed size, look at the truck
-in 3D, and download one 3mf with every plate laid out and grouped by color.
+in 3D, and download print-ready plates, laid out and grouped by color. It works with Bambu Studio, OrcaSlicer and PrusaSlicer, and there are plain files
+for the others.
 
 Everything runs in your browser. Nothing is uploaded.
 
@@ -12,15 +13,18 @@ Everything runs in your browser. Nothing is uploaded.
 ## Printing a kit
 
 1. Choose the print bed size on the page:
-   - **Large, 250 x 250 mm and up:** every part prints in one piece. The file is set up for a Bambu Lab P2S with a 0.4 nozzle.
-   - **Small, 180 x 180 mm and up:** the chassis, and the Traveler's body, come in two halves that you glue together. The file is set up for a Bambu Lab
-     A1 mini with a 0.4 nozzle.
-2. Open the 3mf in OrcaSlicer. If you have another printer, choose it there first.
+   - **Large, 250 x 250 mm and up:** every part prints in one piece.
+   - **Small, 180 x 180 mm and up:** the chassis, and the Traveler's body, come in two halves that you glue together.
+2. Choose your slicer:
+   - **Bambu Studio / Orca:** one 3mf project with every plate and all the settings. It starts out as a Bambu Lab P2S (small beds: A1 mini) with a 0.4 nozzle
+     and Generic filaments. Choose your own printer and filament there. The parts keep their own layers, walls, infill and supports.
+   - **PrusaSlicer / Other:** a zip with one plain 3mf per plate and READ_ME_FIRST.txt, which lists the settings and the colors to load. PrusaSlicer reads the
+     settings from the files. In any other slicer, set them yourself.
 3. Match the colors in the file to the spools you load. TPU (the tires) goes on the outside spool, not through an AMS.
 4. Slice every plate and look for warnings before you print, above all on the body and the chassis.
 5. Use "Play build" on the page to see the order the parts go together.
 
-No AMS? Choose "paint" under Lights and color the small lights with a paint pen.
+No AMS or other multi-color unit? Choose "paint pen" under Lights and color the small lights by hand.
 
 ## Running it on your own computer
 
@@ -35,7 +39,7 @@ That opens the page in your browser. Ctrl+C in the terminal stops it.
 | Path | What |
 |---|---|
 | `index.html` | the page |
-| `js/pack.js` | lays out the plates and writes the 3mf |
+| `js/pack.js` | lays out the plates and writes the files |
 | `data/` | the 3D view, the part list and the print settings |
 | `print/` | every part in its print position, at full resolution |
 | `js/vendor/` | three.js r128 and its OrbitControls (MIT license, see LICENSE-three.txt) |

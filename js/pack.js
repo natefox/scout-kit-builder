@@ -1,8 +1,9 @@
-/* Packs a kit into a 3mf, in the browser: the same plates, slots and settings as tools/make_3mf.py of the CAD project.
+/* Packs a kit into a 3mf, in the browser: the same plates, slots and settings as tools/make_3mf.py --public of the CAD project.
    P = data/print.json (parts, settings, numbers), kit = the page's kit config. No dependencies.
      ScoutPack.items(P, kit, vehicle)            what gets printed: one entry per copy, with colour, plastic and moulded-in lights
      ScoutPack.plan(P, items, spools)            slots and plates; spools = the kit's "filaments", for their names
-     ScoutPack.build(P, items, meshes, plan)     -> Uint8Array of the 3mf
+     ScoutPack.build(P, items, meshes, plan)     -> Uint8Array of the 3mf, a Bambu Studio / OrcaSlicer project
+     ScoutPack.plain(P, items, meshes, plan, about)  -> Uint8Array of a zip for every other slicer: one plain 3mf per plate and a list of the settings
    meshes: { path: {v: Float32Array xyz, f: Uint32Array corners} } in print pose; ScoutPack.mesh(bytes) decodes a file of print/. */
 const ScoutPack = (() => {
   "use strict";
@@ -142,7 +143,7 @@ const ScoutPack = (() => {
 
   // the settings for a print bed size (kit option "plate"): the bed's numbers, and its printer's settings over the kit's own
   function forBed(P, size) {
-    const { printer: m, ...num } = P.beds[size]; P = { ...P, numbers: { ...P.numbers, ...num } }; if (!m) return P;
+    const { printer: m, filaments = P.filaments, ...num } = P.beds[size]; P = { ...P, filaments, numbers: { ...P.numbers, ...num } }; if (!m) return P;
     const s = { ...P.settings, ...m.set, different_settings_to_system: [...P.settings.different_settings_to_system.slice(0, -1), ""] };
     for (const k of m.drop) delete s[k];
     return { ...P, settings: s };
@@ -167,6 +168,9 @@ const ScoutPack = (() => {
     return ps;
   }
 
+  // the main settings are on every part too: a slicer that is told to use another printer loads that printer's process, but a part keeps its own
+  const ownSettings = (P, it) => ({ ...P.on_parts, ...(it.supports ? P.on_supported : {}), ...it.process });
+
   async function build(P, its, meshes, pl, progress = () => {}) {
     const N = P.numbers, ns = P.ns, ncols = Math.max(1, Math.ceil(Math.sqrt(pl.plates.length))), zip = new Zip();
     const files = [], build_ = [], objs = [];
@@ -184,7 +188,7 @@ const ScoutPack = (() => {
       const label = (it.label || it.stl).replace(/"/g, "'").replace(/&/g, "and").replace(/[<>:;/\\|?*]/g, "-");
       objs.push(`  <object id="${oid}">\n    <metadata key="name" value="${it.stl}"/>\n    <metadata key="extruder" value="${pl.slots.indexOf(ownKey(it)) + 1}"/>\n    <metadata face_count="${nf}"/>\n`
         + (it.supports ? '    <metadata key="enable_support" value="1"/>\n    <metadata key="support_type" value="tree(auto)"/>\n' : "")
-        + Object.entries(it.process).map(([k, v]) => `    <metadata key="${k}" value="${v}"/>\n`).join("")
+        + Object.entries(ownSettings(P, it)).map(([k, v]) => `    <metadata key="${k}" value="${v}"/>\n`).join("")
         + `    <part id="${mid}" subtype="normal_part">\n      <metadata key="name" value="${label}"/>\n${IDENT}${stat(nf)}    </part>\n${extra.join("")}  </object>`);
       progress((i + 1) / its.length);
     }
@@ -202,6 +206,67 @@ const ScoutPack = (() => {
     return zip.done();
   }
 
+  // ---------- other slicers: one plain 3mf per plate (core specification only) + the settings in words ----------
+  // PrusaSlicer also reads Metadata/Slic3r_PE_model.config: which triangles are which light, and settings per object. The others ignore it.
+  // (without the Version3mf tag it reads that too, but puts the lights at the corner of the bed and the part in its place)
+  const PRUSA = { layer_height: "layer_height", wall_loops: "perimeters", top_shell_layers: "top_solid_layers", bottom_shell_layers: "bottom_solid_layers", sparse_infill_density: "fill_density", sparse_infill_pattern: "fill_pattern",
+    brim_type: "brim_type", brim_width: "brim_width", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter" };
+  const solid = (it) => ownSettings({}, it).sparse_infill_density === "100%";
+  const plateFile = (pl, k) => `plate_${String(k + 1).padStart(2, "0")}_${clean(pl.plates[k].name).replace(/[^A-Za-z0-9]+/g, "_")}.3mf`;
+  async function plainPlate(P, its, meshes, pl, k) {
+    const at = pl.plates[k], objs = new Map();
+    for (const i of at.items) { const id = its[i].mesh; if (!objs.has(id)) objs.set(id, []); objs.get(id).push(i); }        // copies of one part: one object, placed more than once
+    const res = [], items_ = [], conf = []; let id = 0;
+    for (const on of objs.values()) {
+      const it = its[on[0]], b = pl.box[on[0]], sh = [-(b.lo[0] + b.hi[0]) / 2, -(b.lo[1] + b.hi[1]) / 2, -b.lo[2]], v = [], f = [], vols = []; id++;
+      let nv = 0, nf = 0;
+      for (const [m, label, slot] of [[meshes[it.mesh], it.label, ownKey(it)], ...inserts(it).map(([mo, s]) => [meshes[mo.mesh], mo.label, s])]) {
+        for (let i = 0; i < m.v.length; i += 3) v.push(`<vertex x="${(m.v[i] + sh[0]).toFixed(5)}" y="${(m.v[i + 1] + sh[1]).toFixed(5)}" z="${(m.v[i + 2] + sh[2]).toFixed(5)}"/>`);
+        for (let i = 0; i < m.f.length; i += 3) f.push(`<triangle v1="${m.f[i] + nv}" v2="${m.f[i + 1] + nv}" v3="${m.f[i + 2] + nv}"/>`);
+        const n = m.f.length / 3; vols.push([nf, nf + n - 1, clean(label), at.used.indexOf(pl.slots.indexOf(slot)) + 1]); nv += m.v.length / 3; nf += n;
+      }
+      res.push(`  <object id="${id}" name="${clean(it.label)}" type="model"><mesh><vertices>${v.join("")}</vertices><triangles>${f.join("")}</triangles></mesh></object>\n`);
+      for (const i of on) items_.push(`  <item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${pl.at[i][1].toFixed(4)} ${pl.at[i][2].toFixed(4)} 0"/>\n`);
+      const own = Object.entries(ownSettings(P, it)).filter(([key]) => PRUSA[key]).map(([key, x]) => [PRUSA[key], x]);
+      if (it.supports) own.push(["support_material", "1"], ["support_material_auto", "1"], ["support_material_style", "organic"]);
+      conf.push(` <object id="${id}" instances_count="${on.length}">\n${[["name", clean(it.label)], ["seam_position", "rear"], ...own].map(([key, x]) => `  <metadata type="object" key="${key}" value="${x}"/>\n`).join("")}`
+        + vols.map(([a, z, label, e]) => `  <volume firstid="${a}" lastid="${z}">\n   <metadata type="volume" key="name" value="${label}"/>\n   <metadata type="volume" key="volume_type" value="ModelPart"/>\n${at.used.length > 1 ? `   <metadata type="volume" key="extruder" value="${e}"/>\n` : ""}  </volume>\n`).join("") + " </object>\n");
+    }
+    const zip = new Zip(), X = '<?xml version="1.0" encoding="UTF-8"?>\n';
+    await zip.add("[Content_Types].xml", `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n <Default Extension="config" ContentType="text/xml"/>\n</Types>`);
+    await zip.add("_rels/.rels", `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n</Relationships>`);
+    await zip.add("3D/3dmodel.model", `${X}<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">\n <metadata name="slic3rpe:Version3mf">1</metadata>\n <metadata name="Title">${clean(at.name)}</metadata>\n <resources>\n${res.join("")} </resources>\n <build>\n${items_.join("")} </build>\n</model>`);
+    await zip.add("Metadata/Slic3r_PE_model.config", `${X}<config>\n${conf.join("")}</config>`);
+    return zip.done();
+  }
+  function sheet(P, its, pl, about) {
+    const s = P.on_parts, q = P.on_supported, multi = pl.plates.some((x) => x.used.length > 1), L = [];
+    L.push(about.title, "Unofficial fan project, made with AI and not connected to Scout Motors in any way.", about.link, "",
+      "BEFORE YOU PRINT", "Open the 3mf files one at a time: each one is a full plate, already laid out. If your slicer puts it off center, move all of it together or use arrange.",
+      "Use your slicer's own profile for your printer and your filament, then the settings below.", "PrusaSlicer reads the settings per part from the files (layers, walls, infill, supports, brims). Check them there. In any other slicer set them yourself.",
+      "Slice every plate and look at it before you print, above all the body and the chassis.", "",
+      "SETTINGS", "  Nozzle            0.4 mm", `  Layer height      ${s.layer_height} mm, first layer ${P.settings.initial_layer_print_height} mm`, `  Walls             ${s.wall_loops}`, `  Top / bottom      ${s.top_shell_layers} / ${s.bottom_shell_layers} layers`,
+      `  Infill            ${s.sparse_infill_density} ${s.sparse_infill_pattern}, and 100% for the parts marked SOLID`, "  Brim              none, but for the parts marked BRIM (outside only)",
+      "  Supports          only for the parts marked SUPPORTS: tree (organic), also on the part itself", `                    for overhangs flatter than ${q.support_threshold_angle} degrees (Cura counts the other way: ${90 - q.support_threshold_angle})`,
+      `                    branches ${q.tree_support_branch_diameter_organic} mm thick, gap ${q.support_top_z_distance} mm above and ${q.support_bottom_z_distance} mm below`, "  Seam              at the back", `  Plate needed      ${P.numbers.BED} x ${P.numbers.BED} mm or a little less: nothing is closer than ${P.numbers.EDGE} mm to the edge`, "");
+    if (multi) L.push("COLORS ON ONE PLATE", "The small lights and letters are printed into the parts in their own color. PrusaSlicer shows them as parts with their own extruder number, as listed below;",
+      "put its wipe tower in a free place on the plate. Purge at least 280 mm3 per color change, or dark bands show on a light body.", "In a slicer that shows only one part, choose \"paint pen\" under Lights on the page instead and color them with a paint pen.", "");
+    L.push("PLATES");
+    pl.plates.forEach((x, k) => {
+      L.push(`${plateFile(pl, k)}`, `  Load: ${x.used.map((u, n) => `${x.used.length > 1 ? `${n + 1} = ` : ""}${pl.slotNames[u]} (${pl.slots[u].split("|")[0]})`).join(", ")}`);
+      const n = new Map(); for (const i of x.items) { const it = its[i], t = [it.label, it.supports ? "SUPPORTS" : "", brim(it) ? `BRIM ${brim(it)} mm` : "", solid(it) ? "SOLID" : ""].filter(Boolean).join(", "); n.set(t, (n.get(t) || 0) + 1); }
+      for (const [t, c] of n) L.push(`  - ${c > 1 ? `${c} x ` : ""}${t}`);
+      L.push("");
+    });
+    return L.join("\r\n");
+  }
+  async function plain(P, its, meshes, pl, about, progress = () => {}) {
+    const zip = new Zip(), dir = about.folder + "/";
+    await zip.add(dir + "READ_ME_FIRST.txt", sheet(P, its, pl, about));
+    for (let k = 0; k < pl.plates.length; k++) { await zip.add(dir + plateFile(pl, k), await plainPlate(P, its, meshes, pl, k)); progress((k + 1) / pl.plates.length); }
+    return zip.done();
+  }
+
   // ---------- zip (deflate by the browser) ----------
   const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -210,7 +275,7 @@ const ScoutPack = (() => {
     constructor() { this.out = []; this.dir = []; this.at = 0; }
     push(b) { this.out.push(b); this.at += b.length; }
     async add(name, text) {
-      const raw = new TextEncoder().encode(text), z = await pipe(raw, new CompressionStream("deflate-raw")), nm = new TextEncoder().encode(name);
+      const raw = typeof text === "string" ? new TextEncoder().encode(text) : text, z = await pipe(raw, new CompressionStream("deflate-raw")), nm = new TextEncoder().encode(name);
       const h = new DataView(new ArrayBuffer(26));    // the fields the local and the central header share
       [[0, 20], [2, 0], [4, 8], [6, 0], [8, 0x21], [22, nm.length], [24, 0]].forEach(([o, v]) => h.setUint16(o, v, true));     // date: 1980-01-01
       h.setUint32(10, crc32(raw), true); h.setUint32(14, z.length, true); h.setUint32(18, raw.length, true);
@@ -237,6 +302,6 @@ const ScoutPack = (() => {
     return { v, f };
   }
   const meshPaths = (its) => [...new Set(its.flatMap((it) => [it.mesh, ...inserts(it).map(([m]) => m.mesh)]))];
-  return { items, plan, build, mesh, meshPaths, settings, forBed };
+  return { items, plan, build, plain, mesh, meshPaths, settings, forBed };
 })();
 if (typeof module !== "undefined") module.exports = ScoutPack;
