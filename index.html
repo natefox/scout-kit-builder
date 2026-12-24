@@ -747,11 +747,11 @@ const INLINE_BIN = "";
   // ---------- step-in animation ----------
   let stepAnim = null;   // {t0, step}
   // ms per part in a step (Part.seq); how high the body stands off the chassis, and the top (window frame + glass + roof) off the body, while each is built up
-  const SLOT = 650, LIFT = 40, TOP_LIFT = 30, TOP = M.top || { step: -1, down: -1 }, DOWN = (v) => M.body_down?.[v] ?? 0;
+  const SLOT = 650, LIFT = 40, TOP_LIFT = 30, TOP = M.top || { step: -1, down: -1 }, DOWN = (v) => M.body_down?.[v] ?? [0, 0];   // DOWN: [step, place in it]
   const inTop = (p) => p.step >= TOP.step && p.step < TOP.down && p.step < (M.body_step ?? 0);
-  const inBody = (p) => inTop(p) || (p.step >= (M.body_step ?? 3) && p.step < DOWN(p.vehicle));
+  const inBody = (p) => { const [s, q] = DOWN(p.vehicle); return inTop(p) || (p.step >= (M.body_step ?? 3) && (p.step < s || (p.step === s && (p.seq || 0) < q))); };
   // the places in a step that something comes in at (the first one always counts: the body or the top may be going down in it)
-  const seqs = (step) => [...new Set([0, ...P.filter((p) => p.step === step && visible(p)).map((p) => p.seq || 0)])].sort((a, b) => a - b), slots = (step) => seqs(step).length;
+  const seqs = (step) => [...new Set([0, ...shownVehs().map(DOWN).filter((d) => d[0] === step).map((d) => d[1]), ...P.filter((p) => p.step === step && visible(p)).map((p) => p.seq || 0)])].sort((a, b) => a - b), slots = (step) => seqs(step).length;
   // where a part is at t = 0 (start) .. 1 (seated) along its real way in: Part.way corners, or the straight explode line
   function wayAt(p, t) {
     const w = p.way && p.way.length ? [...p.way, [0, 0, 0]] : [p.explode.map((x) => x * 1.2), [0, 0, 0]];
@@ -773,15 +773,16 @@ const INLINE_BIN = "";
     // t in the running step, counted in slots: a part whose seq is the n-th one comes in from t = n to n + 1
     let at = Infinity;
     if (stepAnim) { at = ((now || performance.now()) - stepAnim.t0) / SLOT; if (at >= slots(stepAnim.step)) { stepAnim = null; at = Infinity; } }
-    const raised = (down, h) => S.step < down ? h : stepAnim && stepAnim.step === down ? h * (1 - ease(Math.min(1, at))) : 0;
+    const order = stepAnim ? seqs(stepAnim.step) : [];
+    const raised = ([down, q], h) => S.step < down ? h : stepAnim && stepAnim.step === down ? h * (1 - ease(Math.min(1, Math.max(0, at - Math.max(0, order.indexOf(q)))))) : 0;
     const bs = M.body_step ?? 3, t01 = ease(Math.min(1, at));
     const lift = (p) => {
-      let h = inTop(p) ? raised(TOP.down, TOP_LIFT) : 0;
+      let h = inTop(p) ? raised([TOP.down, 0], TOP_LIFT) : 0;
       const x = h * (TOP.lean?.[p.vehicle] ?? 0);        // the Traveler's top goes on down and back
-      if (inBody(p) && DOWN(p.vehicle) > bs) h += (inTop(p) && S.step < bs ? 0 : raised(DOWN(p.vehicle), LIFT)) * (inTop(p) && stepAnim && stepAnim.step === bs ? t01 : 1);   // the top makes room as the body comes in
+      if (inBody(p) && (DOWN(p.vehicle)[0] > bs || DOWN(p.vehicle)[1] > 0)) h += (inTop(p) && S.step < bs ? 0 : raised(DOWN(p.vehicle), LIFT)) * (inTop(p) && stepAnim && stepAnim.step === bs ? t01 : 1);   // the top makes room as the body comes in
       return [x, h];
     };
-    const cp = clips(), order = stepAnim ? seqs(stepAnim.step) : [];
+    const cp = clips();
     for (const p of P) {
       const vis = visible(p);
       const t = stepAnim && p.step === stepAnim.step ? at - Math.max(0, order.indexOf(p.seq || 0)) : 1, o = t < 1 ? wayAt(p, ease(Math.max(0, t))) : [0, 0, 0];
