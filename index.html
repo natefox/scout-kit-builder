@@ -750,7 +750,8 @@ const INLINE_BIN = "";
   const SLOT = 650, LIFT = 40, TOP_LIFT = 30, TOP = M.top || { step: -1, down: -1 }, DOWN = (v) => M.body_down?.[v] ?? 0;
   const inTop = (p) => p.step >= TOP.step && p.step < TOP.down && p.step < (M.body_step ?? 0);
   const inBody = (p) => inTop(p) || (p.step >= (M.body_step ?? 3) && p.step < DOWN(p.vehicle));
-  const slots = (step) => Math.max(0, ...P.filter((p) => p.step === step && visible(p)).map((p) => p.seq || 0)) + 1;
+  // the places in a step that something comes in at (the first one always counts: the body or the top may be going down in it)
+  const seqs = (step) => [...new Set([0, ...P.filter((p) => p.step === step && visible(p)).map((p) => p.seq || 0)])].sort((a, b) => a - b), slots = (step) => seqs(step).length;
   // where a part is at t = 0 (start) .. 1 (seated) along its real way in: Part.way corners, or the straight explode line
   function wayAt(p, t) {
     const w = p.way && p.way.length ? [...p.way, [0, 0, 0]] : [p.explode.map((x) => x * 1.2), [0, 0, 0]];
@@ -769,7 +770,7 @@ const INLINE_BIN = "";
       vgroup[v].visible = S.mode === "asm" && shownVehs().includes(v);
       vgroup[v].position.y = both ? (v === VEHS[0] ? OFFSET_Y : -OFFSET_Y) : 0;
     }
-    // t in the running step, counted in slots: a part with seq n comes in from t = n to n + 1
+    // t in the running step, counted in slots: a part whose seq is the n-th one comes in from t = n to n + 1
     let at = Infinity;
     if (stepAnim) { at = ((now || performance.now()) - stepAnim.t0) / SLOT; if (at >= slots(stepAnim.step)) { stepAnim = null; at = Infinity; } }
     const raised = (down, h) => S.step < down ? h : stepAnim && stepAnim.step === down ? h * (1 - ease(Math.min(1, at))) : 0;
@@ -780,10 +781,10 @@ const INLINE_BIN = "";
       if (inBody(p) && DOWN(p.vehicle) > bs) h += (inTop(p) && S.step < bs ? 0 : raised(DOWN(p.vehicle), LIFT)) * (inTop(p) && stepAnim && stepAnim.step === bs ? t01 : 1);   // the top makes room as the body comes in
       return [x, h];
     };
-    const cp = clips();
+    const cp = clips(), order = stepAnim ? seqs(stepAnim.step) : [];
     for (const p of P) {
       const vis = visible(p);
-      const t = stepAnim && p.step === stepAnim.step ? at - (p.seq || 0) : 1, o = t < 1 ? wayAt(p, ease(Math.max(0, t))) : [0, 0, 0];
+      const t = stepAnim && p.step === stepAnim.step ? at - Math.max(0, order.indexOf(p.seq || 0)) : 1, o = t < 1 ? wayAt(p, ease(Math.max(0, t))) : [0, 0, 0];
       p.node.visible = vis && t >= 0;
       const [lx, lz] = lift(p);
       p.node.position.set(p.explode[0] * ex + o[0] + lx, p.explode[1] * ex + o[1], p.explode[2] * ex + o[2] + lz);
