@@ -168,25 +168,41 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
 .share input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--chip); border-radius: 6px; padding: 4px 8px; font: 12px var(--f-mono); }
 
 
-.panel h1 { margin: 0 0 6px; font: 700 26px/1.05 var(--f-display); text-wrap: balance; }
-#introSec p { margin: 0 0 6px; line-height: 1.45; }
-#introSec .note { border-left: 3px solid var(--warn); padding-left: 9px; color: var(--muted); font-size: 13px; }
-.get { position: sticky; bottom: -28px; z-index: 3; margin: 0 -16px -28px; padding: 12px 16px 16px; background: var(--panel); border-top: 1px solid var(--line); }
-.get .one { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-.get .one + .one { margin-top: 8px; }
-.get b { font: 600 16px var(--f-display); letter-spacing: 0.02em; }
-.get .one small { display: block; font: 11.5px/1.4 var(--f-mono); color: var(--muted); }
-.get .btn { font-size: 14px; padding: 9px 14px; }
-.get .btn[disabled] { opacity: 0.6; cursor: default; }
+.note { border-left: 3px solid var(--warn); padding-left: 9px; color: var(--muted); font-size: 13px; line-height: 1.45; margin: 10px 0 0; }
+.panel { padding-top: 0; padding-bottom: 0; }
+.wsteps { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.wsteps button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 13px 4px 10px; font: 600 15px var(--f-display); letter-spacing: 0.03em; color: var(--muted); cursor: pointer; }
+.wsteps button b { font-family: var(--f-mono); font-weight: 500; font-size: 12px; margin-right: 3px; }
+.wsteps button[aria-current="step"] { color: var(--ink); border-bottom-color: var(--accent); }
+.panel .foot { font: 13px/1.45 var(--f-body); margin: 0; }
+.pane { display: flex; flex-direction: column; gap: 18px; flex: 1 0 auto; }
+.wnav { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: space-between; gap: 10px; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line); }
+.wnav .btn, .one .btn { font-size: 14px; padding: 9px 16px; }
+.wnav #wnext { margin-left: auto; }
+.pick + .pick { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.pick h3 { margin: 0 0 8px; font: 600 17px var(--f-display); letter-spacing: 0.02em; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pick h3 span { font: 13px var(--f-body); letter-spacing: 0; color: var(--muted); text-align: right; }
+.pick .set { font-size: 12.5px; color: var(--muted); margin: 9px 0 5px; }
+.dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
+.dots button, .dots label { display: block; aspect-ratio: 1; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px #8886; }
+.dots button[aria-pressed="true"], .dots label.on { box-shadow: inset 0 0 0 1px #8886, 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.dots label { position: relative; background: conic-gradient(#d33, #db3, #3b5, #3bd, #54d, #d3a, #d33); }
+.dots label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.dots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick .btn { margin-top: 9px; }
+.one { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.one + .one { margin-top: 10px; }
+.one b { font: 600 17px var(--f-display); letter-spacing: 0.02em; }
+.one small { display: block; font: 12.5px/1.4 var(--f-body); color: var(--muted); }
+.one .btn[disabled] { opacity: 0.6; cursor: default; }
 #getMsg { margin: 8px 0 0; }
 #platesBody ol { padding-left: 20px; line-height: 1.5; max-width: 70ch; }
 #platesBody table { border-collapse: collapse; width: 100%; margin: 4px 0 16px; }
 #platesBody th, #platesBody td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--line); }
-#platesBody th { font: 600 12px var(--f-display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); border-top: 0; }
+#platesBody th { font: 600 13px var(--f-display); letter-spacing: 0.02em; color: var(--muted); border-top: 0; }
 #platesBody td:last-child { color: var(--muted); }
 
 @media (max-width: 760px) {
-  .get { bottom: 0; margin-bottom: 0; }
   html, body { height: auto; }
   .app, .app.noui { grid-template-columns: minmax(0, 1fr); grid-template-rows: 62vh auto; height: auto; }
   .brand { display: none; }
@@ -219,8 +235,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
         <button data-plates="0">This part</button><button data-plates="1">All plates</button>
       </div>
       <div class="spacer"></div>
-      <button class="btn" id="bomBtn">Print list</button>
-    </div>
+          </div>
     <div class="hud-bot">
       <div class="views" role="group" aria-label="Camera views" id="views">
         <button data-view="iso">iso</button><button data-view="iso_rear">iso rear</button><button data-view="left">left</button><button data-view="right">right</button><button data-view="front">front</button><button data-view="rear">rear</button><button data-view="top">top</button><button data-view="under">under</button>
@@ -229,9 +244,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
       <div class="readout" id="measureOut" hidden></div>
       <div class="spacer"></div>
       <div class="readout legend" id="printLegend" hidden>
-        <span><i style="background:var(--ok)"></i>On the bed (first layer)</span>
-        <span><i style="background:var(--bad)"></i>Overhang past 45°</span>
-        <span id="plateInfo"></span>
+                <span id="plateInfo"></span>
       </div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -241,26 +254,24 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
       <div class="scroll" id="platesBody"></div>
     </div>
     
-    <div class="drawer" id="bom" hidden>
-      <header><h2>Print list</h2><span class="foot" id="bomSum"></span><div class="spacer"></div><button class="btn" id="bomClose">Close</button></header>
-      <div class="scroll" id="bomBody"></div>
-    </div>
-  </div>
+      </div>
 
   <aside class="panel" id="panel">
     
-    <section class="sec" id="introSec">
-      <h1>Build your own 1:24 Scout</h1>
-      <p>Pick a truck, its options and the filaments you own. You get one print-ready 3mf with every plate laid out by color.</p>
-      <p class="note">Early version: the parts fit together on screen, but nobody has printed and built a whole kit yet.</p>
-    </section>
+    <nav class="wsteps" id="wsteps" aria-label="Steps"><button data-tab="1"><b>1</b> Colors</button><button data-tab="2"><b>2</b> Options</button><button data-tab="3"><b>3</b> Print</button></nav>
+    <div class="pane" id="pane1" style="gap:10px"><div id="picks" style="margin-bottom:6px"></div><p class="foot">The other parts keep the real truck's colors: black trim, tires and window frames, clear glass, white headlights, red and amber lights, silver skid plates.</p><p class="foot">Paint colors are close matches taken from photos of the new trucks and Scout's 1980 color chart. Print with the nearest filament you have.</p></div>
+    <div class="pane" id="pane2"></div>
+    <div class="pane" id="pane3">
+      <section class="sec"><h2>Print bed</h2><div class="seg" id="prSeg" role="group" aria-label="Print bed size"><button data-bed="large">Large, 250 x 250</button><button data-bed="small">Small, 180 x 180</button></div>
+        <p class="foot" id="bedNote" style="margin:8px 0 0"></p></section>
+      <section class="sec" id="getSec" aria-live="polite"><h2>Your kit</h2><div id="get"></div><p class="foot" id="getMsg" hidden></p>
+        <p class="note">Early version: the parts fit together on screen, but nobody has printed and built a whole kit yet.</p></section>
+    </div>
+    <div class="wnav" id="wnav"><button class="btn" id="wback">Back</button><button class="btn primary" id="wnext">Next</button></div>
     
-    <section class="sec" id="cardSec">
-      <div class="card" id="card"></div>
-    </section>
-
+    
     <section class="sec" id="asmSec">
-      <h2>Build</h2>
+      <h2>How it goes together</h2>
       <div class="row"><label for="step">Step</label><input id="step" type="range" min="0" max="9" step="1" value="9"><output id="stepOut"></output></div>
       <p class="stepname" id="stepName"></p>
       <div class="btns">
@@ -271,68 +282,24 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
       <div class="row" style="margin-top:10px"><label for="explode">Explode</label><input id="explode" type="range" min="0" max="100" value="0"><output id="explodeOut"></output></div>
     </section>
 
-    <section class="sec" id="displaySec">
-      <h2>Display</h2>
-      <div class="toggles">
-                <label><input type="checkbox" id="edges" checked> Edges</label>
-        <label><input type="checkbox" id="spin"> Turntable</label>
-        <label><input type="checkbox" id="overhang" checked> Overhangs (print)</label>
-        <label><input type="checkbox" id="xray"> See-through parts</label>
-      </div>
-            <div class="row" style="margin-top:8px">
-        <label class="chk" for="section" style="flex:0 0 64px"><input type="checkbox" id="section"> Cut</label>
-        <select id="secAxis" aria-label="Section plane"><option value="x">X (front/back)</option><option value="y">Y (left/right)</option><option value="z">Z (height)</option></select>
-        <label class="chk"><input type="checkbox" id="secFlip"> Flip</label>
-      </div>
-      <div class="row"><label for="secPos">Plane</label><input id="secPos" type="range" min="-120" max="120" step="0.5" value="0"><output id="secOut"></output></div>
-    </section>
-
+    
     <section class="sec" id="optSec">
       <h2>Kit options <button class="btn" id="cfgReset" title="Back to the standard kit">Reset to defaults</button></h2>
       <div class="opts" id="opts"></div>
       <div class="opt" style="margin-top:8px"><span class="olbl">Rigid parts printed in</span><div class="seg wrap" id="matSeg" role="group" aria-label="Material for rigid parts"></div>
-        <span class="odesc">The plastic for everything but the tires. Your own filaments below come first; click a part to change just that one.</span></div>
+        <span class="odesc">The plastic for everything but the tires.</span></div>
     </section>
 
-    <section class="sec" id="spoolSec">
-      <h2>My filaments</h2>
-      <div id="spools"></div>
-      <div class="btns"><button class="btn primary" id="spAdd">Add a filament</button><button class="btn" id="spKit" title="One spool for every color the kit uses now">Start from the kit's colors</button></div>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="spMatch"> Print the kit in my filaments</label>
-      <div id="spMap"></div>
-    </section>
-
-    <section class="sec" id="colorSec">
-      <h2>Colors <span class="foot" style="text-transform:none;letter-spacing:0" id="paintCount"></span></h2>
-      <div class="paints" id="paints"></div>
-      <div class="paintname" id="paintName"></div>
-      <div class="row" style="margin-top:8px"><label>Finish</label><div class="seg" id="finishSeg" role="group" aria-label="Paint finish"></div></div>
-      <div class="roles" id="roles"></div>
-    </section>
-
-    <section class="sec" id="partsSec">
-      <h2>Parts <button class="btn" id="showAll">Show all</button></h2>
-      <input class="filter" id="filter" type="search" placeholder="Filter by name or id" aria-label="Filter parts">
-      <div id="parts"></div>
-    </section>
-
-    <section class="sec" id="cfgSec">
-      <h2>Save your kit</h2>
-      <textarea class="cfg" id="cfgText" spellcheck="false" aria-label="Kit config JSON"></textarea>
-      <div class="btns"><button class="btn primary" id="cfgCopy">Copy kit.json</button><button class="btn" id="cfgApply">Apply pasted JSON</button></div>
-      <p class="foot" style="margin:6px 0 0">All your choices as text: copy it to keep a kit, paste it back to get it again. This browser also remembers the last one.</p>
-          </section>
-
+    
     <section class="sec" id="shareSec">
       <h2>Share your kit</h2>
-      <div class="share"><input id="viewStr" aria-label="View settings" spellcheck="false"><button class="btn" id="copyView">Copy</button></div>
+      <div class="share"><input id="viewStr" aria-label="View settings" spellcheck="false" readonly><button class="btn" id="copyView">Copy</button></div>
             <p class="foot" style="margin:6px 0 0">This link opens the same kit, in the same colors.</p>
     </section>
     
     <section class="sec" id="aboutSec">
-      <p class="foot">Unofficial fan project, not made or endorsed by Scout Motors. The plates are set up for a Bambu Lab P2S with a 0.4 nozzle, in OrcaSlicer.</p>
+      <p class="foot">Unofficial fan project, not made or endorsed by Scout Motors. The plates are set up for a 0.4 nozzle, in OrcaSlicer.</p>
     </section>
-    <section class="sec get" id="getSec" aria-live="polite"><div id="get"></div><p class="foot" id="getMsg" hidden></p></section>
     
   </aside>
 </div>
@@ -376,7 +343,8 @@ const INLINE_BIN = "";
   
   const VEHS = [...new Set(M.parts.map((p) => p.vehicle))];
   if (!VEHS.length) return fail("No parts in the manifest yet. Run build.py.");
-  const STEPS = M.steps, LAST = STEPS.length - 1, SCALE = M.scale, BED = M.bed;
+  const STEPS = M.steps, LAST = STEPS.length - 1, SCALE = M.scale;
+  let BED = M.bed;      // the plate as drawn: buildPrint() sets it from the kit option "plate"
   const VNAME = { traveler: "Traveler", terra: "Terra" };
   const OFFSET_Y = 64;   // side-by-side spacing (model mm)
 
@@ -547,9 +515,9 @@ const INLINE_BIN = "";
   camera.up.set(0, 0, 1);
   const controls = new THREE.OrbitControls(camera, canvas);
   controls.enableDamping = !reduce; controls.dampingFactor = 0.12;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8580, 0.7));
-  const key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(250, 300, 500); scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-300, -250, 150); scene.add(fill);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8580, 0.68));
+  const key = new THREE.DirectionalLight(0xffffff, 0.6); key.position.set(250, 300, 500); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.26); fill.position.set(-300, -250, 150); scene.add(fill);
   const rim = new THREE.DirectionalLight(0xffffff, 0.15); rim.position.set(0, 0, -400); scene.add(rim);
 
   const asmRoot = new THREE.Group(); scene.add(asmRoot);
@@ -596,8 +564,9 @@ const INLINE_BIN = "";
     return (Array.isArray(list) ? list : []).filter((f) => f && /^#[0-9a-f]{6}$/i.test(f.hex || f.colour || "")).slice(0, 24)
       .map((f) => ({ hex: (f.hex || f.colour).toLowerCase(), mat: MATS[f.mat || f.material] ? f.mat || f.material : "PETG", name: String(f.name || "").slice(0, 40), clear: !!f.clear }));
   }
+  let TAB = 1;
   let C = defaultConfig();
-  const LS_KEY = "scout-kit-config-v1";
+  const LS_KEY = "scout-kit-builder-v2";
   function loadConfig(obj) {   // accepts kit.json shape or the internal shape; ignores unknown keys
     const c = defaultConfig();
     if (!obj || typeof obj !== "object") return c;
@@ -695,14 +664,15 @@ const INLINE_BIN = "";
   // copies of this part's STL in the chosen kit (all its copies when the kit has none)
   // the small lights and scripts can be a piece of a big print (kit option "lights"): "" = loose part, "ams" = in its own colour, "paint" = paint pen
   const how = (p) => (p.mold && C.options.lights && C.options.lights !== "separate" ? C.options.lights : "");
-  const hostOf = (p) => byKey[p.vehicle + "." + p.mold.host];
-  const moldsOf = (p) => P.filter((q) => q.mold && q.vehicle === p.vehicle && q.mold.host === p.id && inKit(q) && how(q));
+  const moldAt = (p) => (p.mold.half && C.options.plate === "small" ? p.mold.half : p.mold);      // small print beds: the half of the host it sits in
+  const hostOf = (p) => byKey[p.vehicle + "." + moldAt(p).host];
+  const moldsOf = (p) => P.filter((q) => q.mold && q.vehicle === p.vehicle && moldAt(q).host === p.id && inKit(q) && how(q));
   const printed = (p) => inKit(p) && !how(p);                 // has a place of its own on a plate
   function applyHow() {      // a moulded light sits in its host: same shape as printed, comes in with it
     for (const p of P) {
       if (!p.mold) continue;
       p.own ||= { step: p.step, seq: p.seq, explode: p.explode, way: p.way, g: p.g, xf: p.xf };
-      const h = how(p) ? hostOf(p) : null, o = h || p.own, g = h ? p.mold.g : p.own.g;
+      const h = how(p) ? hostOf(p) : null, o = h || p.own, g = h ? moldAt(p).g : p.own.g;
       p.step = o.step; p.seq = o.seq; p.explode = o.explode; p.way = o.way;
       if (p.shown === g) continue;
       p.shown = g; p.mesh.geometry = p.cap.geometry = geom(g); p.lineGeo = g;
@@ -939,7 +909,7 @@ const INLINE_BIN = "";
     m.position.set(x, y, 0); m.userData.part = p; parent.add(m); printMeshes.push(m);
     for (const q of moldsOf(p)) {            // its moulded-in lights: in colour from the AMS, or plain (to be painted)
       if (how(q) === "paint" && !q.mold.paint) continue;
-      const e = new THREE.Mesh(geom(q.mold.g), new THREE.MeshStandardMaterial({ color: how(q) === "ams" ? partColor(q) : partColor(p), roughness: 0.6, metalness: 0.05, clippingPlanes: clips(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      const e = new THREE.Mesh(geom(moldAt(q).g), new THREE.MeshStandardMaterial({ color: how(q) === "ams" ? partColor(q) : partColor(p), roughness: 0.6, metalness: 0.05, clippingPlanes: clips(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
       e.position.set(x, y, 0); parent.add(e);
     }
     if (S.edges) {
@@ -954,6 +924,7 @@ const INLINE_BIN = "";
     bedMat.color.set(css("--bed"));
     let selP = S.sel && byKey[S.sel];
     if (selP && how(selP)) selP = hostOf(selP);
+    BED = C.options.plate === "small" ? [180, 180, 180] : [250, 250, 250] || M.bed;
     const GAP = 5, PITCH = BED[0] + 60;
     let info = "";
     if (selP && !S.plates) {
@@ -966,31 +937,15 @@ const INLINE_BIN = "";
       let row = 0, nPlates = 0;
       for (const v of shownVehs()) {
         // one entry per printed copy; packed by the colour + material actually chosen (one printer load each)
-        const byFil = {};
-        for (const p of P) if (p.vehicle === v && printed(p) && (!S.solo.size || S.solo.has(p.key)) && !S.hide.has(p.key) && p.on)
-          (byFil[partColor(p) + "|" + matOf(p)] ||= []).push(p);
-        const plates = [];
-        for (const fil of Object.keys(byFil).sort()) {
-          const items = byFil[fil].map((p) => ({ p, s: printGeo(p).size })).sort((a, b) => b.s.y - a.s.y || b.s.x - a.s.x);
-          let cur = null;
-          const newPlate = (over) => { cur = { fil, items: [], x: 0, y: 0, rowH: 0, over, grams: 0 }; plates.push(cur); };
-          for (const it of items) {
-            const w = it.s.x + GAP, d = it.s.y + GAP;
-            if (it.s.x > BED[0] || it.s.y > BED[1]) { newPlate(true); cur.items.push({ ...it, cx: 0, cy: 0 }); cur = null; continue; }
-            if (!cur || cur.over) newPlate(false);
-            if (cur.x + w > BED[0] + GAP) { cur.x = 0; cur.y += cur.rowH; cur.rowH = 0; }
-            if (cur.y + d > BED[1] + GAP) { newPlate(false); }
-            cur.items.push({ ...it, cx: -BED[0] / 2 + cur.x + it.s.x / 2, cy: BED[1] / 2 - cur.y - it.s.y / 2 });
-            cur.x += w; cur.rowH = Math.max(cur.rowH, d);
-          }
-        }
+                const { pd, its, plan } = packed(v), half = pd.numbers.BED / 2, of = (stl) => P.find((p) => p.vehicle === v && p.stl === stl && printed(p));      // the very plates of the 3mf
+        const plates = plan.plates.map((q) => ({ fil: plan.slots[q.slot], items: q.items.map((n) => { const p = of(its[n].stl); return { p, s: printGeo(p).size, cx: plan.at[n][1] - half, cy: plan.at[n][2] - half }; }) }));
         const cols = Math.max(1, Math.ceil(Math.sqrt(plates.length * 1.5)));
         let rowsUsed = 0;
         plates.forEach((pl, i) => {
           const g = pl.items.reduce((a, it) => a + gramsOf(it.p), 0);
           const [hx, mt] = pl.fil.split("|");
           const more = [...new Set(pl.items.flatMap((it) => moldsOf(it.p).filter((q) => how(q) === "ams").map((q) => colourName(partColor(q)))))];
-          const bed = makeBed(`${VNAME[v] || v} ${i + 1} · ${nameMat(colourName(hx, mt), mt)}${more.length ? " + " + more.join(" + ") : ""}`, `${pl.items.length} pcs · ${g.toFixed(0)} g${pl.over ? " · DOES NOT FIT" : ""}`, pl.over);
+          const bed = makeBed(`${VNAME[v]} ${i + 1} · ${plan.plates[i].name}`, `${pl.items.length} pcs${pl.over ? " · DOES NOT FIT" : ""}`, pl.over);
           const c = i % cols, rr = Math.floor(i / cols); rowsUsed = rr + 1;
           bed.position.set(c * PITCH, -(row + rr) * (BED[1] + 110), 0); printRoot.add(bed);
           // centre the packed group on the plate, like the slicer's arrange
@@ -1020,13 +975,7 @@ const INLINE_BIN = "";
   function applySection() {
     const ax = { x: 0, y: 1, z: 2 }[S.secAxis], n = new THREE.Vector3(); n.setComponent(ax, S.secFlip ? 1 : -1);
     clip.normal.copy(n); clip.constant = S.secFlip ? -S.secPos : S.secPos;
-    const b = sceneBox();
-    if (!b.isEmpty()) {
-      const lo = Math.floor(b.min.getComponent(ax)) - 1, hi = Math.ceil(b.max.getComponent(ax)) + 1;
-      $("secPos").min = lo; $("secPos").max = hi;
-    }
-    $("secPos").value = S.secPos; $("secOut").textContent = S.secPos.toFixed(1) + " mm";
-  }
+      }
 
   // ---------- camera ----------
   const DIRS = { left: [0, 1, 0], right: [0, -1, 0], front: [1, 0, 0], rear: [-1, 0, 0], top: [0, -0.0015, 1], under: [0, -0.0015, -1],
@@ -1114,8 +1063,7 @@ const INLINE_BIN = "";
     if (S.section) h.set("section", (S.secFlip ? "-" : "") + S.secAxis + ":" + S.secPos);
     if (!S.edges) h.set("edges", "0");
     if (S.spin) h.set("spin", "1");
-    if (!S.overhang) h.set("overhang", "0");
-    const D = defaultConfig();
+        const D = defaultConfig();
     if (C.colours.paint && C.colours.paint !== (D.colours.paint || M.filament.paint)) { const pn = (M.paints || []).find((x) => x.hex === C.colours.paint); h.set("paint", pn ? pn.name : C.colours.paint.slice(1)); }
     const oo = Object.keys(C.options).filter((k) => C.options[k] !== D.options[k]).map((k) => k + ":" + C.options[k]);
     if (oo.length) h.set("opt", oo.join(","));
@@ -1126,7 +1074,7 @@ const INLINE_BIN = "";
     if (Object.keys(C.map).length) h.set("map", Object.entries(C.map).map(([k, v]) => k + ":" + v).join(","));
     if (S.finish !== DEF.finish) h.set("finish", S.finish);
     if (!S.ui) h.set("ui", "0");
-    if (!$("bom").hidden) h.set("bom", "1");
+        if (TAB > 1) h.set("tab", TAB);
     const th = document.documentElement.dataset.theme; if (H0.get("theme") && th) h.set("theme", th);
     return h.toString().replace(/%2C/g, ",").replace(/%3A/g, ":").replace(/\+/g, "%20");
   }
@@ -1152,7 +1100,7 @@ const INLINE_BIN = "";
     S.ref = g("ref") === "1"; if (g("refop")) S.refop = +g("refop"); S.xray = g("xray") === "1";
     S.edges = g("edges") !== "0"; S.spin = g("spin") === "1"; S.overhang = g("overhang") !== "0";
     S.ui = g("ui") !== "0";
-    $("bom").hidden = g("bom") !== "1";
+        TAB = Math.max(1, Math.min(3, +g("tab") || 1)); S.overhang = false;
     const sec = g("section");
     if (sec) { const m = sec.match(/^(-?)([xyz]):?(-?[\d.]+)?$/); if (m) { S.section = true; S.secFlip = !!m[1]; S.secAxis = m[2]; S.secPos = +(m[3] || 0); } }
     else S.section = false;
@@ -1165,9 +1113,7 @@ const INLINE_BIN = "";
     if (g("opt")) for (const kv of g("opt").split(",")) { const [k, v] = kv.split(":"); if (OPTIONS[k] && v in OPTIONS[k].variants) C.options[k] = v; }
     if (g("col")) for (const kv of g("col").split(",")) { const [k, v] = kv.split(":"); if (/^[0-9a-f]{6}$/i.test(v || "")) C.colours[k] = "#" + v.toLowerCase(); }
     if (RIGID.includes(g("mat"))) C.material = g("mat");
-    if (g("spools")) { const [on, ...list] = g("spools").split(";"); C.filaments = cleanFilaments(list.map((t) => { const [hex, mat, clear, name] = t.split("|"); return { hex: "#" + hex, mat, clear: clear === "1", name }; })); C.match = on === "on" && C.filaments.length > 0; C.map = {}; }
-    if (g("map")) for (const kv of g("map").split(",")) { const [k, v] = kv.split(":"); if (C.filaments[+v]) C.map[k] = +v; }
-    applyHow();
+        applyHow();
     if (g("finish")) S.finish = g("finish");
     S.view = DIRS[g("view")] ? g("view") : "iso";
     S.cam = g("cam") ? g("cam").split(",").map(Number) : null;
@@ -1198,63 +1144,20 @@ const INLINE_BIN = "";
     $("stepOut").textContent = `${S.step + 1} / ${STEPS.length}`;
     $("stepName").innerHTML = `<em>${String(S.step + 1).padStart(2, "0")}</em>${esc(STEPS[S.step])}`;
     $("explode").value = S.explode; $("explodeOut").textContent = S.explode + "%";
-        $("edges").checked = S.edges; $("xray").checked = S.xray; $("spin").checked = S.spin; $("overhang").checked = S.overhang;
-    $("section").checked = S.section; $("secAxis").value = S.secAxis; $("secFlip").checked = S.secFlip;
-    ground.visible = S.mode === "asm";
+            ground.visible = S.mode === "asm";
     applyAsm();
     applySection();
     printRoot.visible = S.mode === "print";
     if (S.mode === "print" && rebuildPrint) buildPrint();
     for (const m of printMeshes) m.material.clippingPlanes = clips();
     recolor();
-    renderParts(); renderCard(); renderPaints(); renderConfig();
-    renderGet();
-    if (!$("bom").hidden) renderBom();
-    kick();
+     renderConfig();
+    renderWizard();
+        kick();
   }
   function update(rebuildPrint = false) { refresh(rebuildPrint); syncHash(); }
 
-  // ---------- parts list ----------
-  function renderParts() {
-    const f = S.filter.toLowerCase();
-    let html = "";
-    for (const v of shownVehs()) {
-      const vp = P.filter((p) => p.vehicle === v && inKit(p) && (!f || p.label.toLowerCase().includes(f) || p.id.toLowerCase().includes(f)));
-      if (S.vehicle === "both") html += `<div class="vhead">${VNAME[v] || v}</div>`;
-      const groups = [...new Set(vp.map((p) => p.group))].sort((a, b) => Math.min(...vp.filter((p) => p.group === a).map((p) => p.step)) - Math.min(...vp.filter((p) => p.group === b).map((p) => p.step)));
-      for (const g of groups) {
-        const gp = vp.filter((p) => p.group === g);
-        const allOn = gp.every((p) => p.on && !S.hide.has(p.key)), gsolo = S.solo.size && gp.every((p) => S.solo.has(p.key));
-        html += `<div class="group"><div class="ghead"><input type="checkbox" data-gv="${v}" data-group="${esc(g)}" aria-label="Show ${esc(g)}" ${allOn ? "checked" : ""}> ${esc(g)} <small>${gp.length}</small>
-          <button class="solo" data-gsolo="${v}|${esc(g)}" aria-pressed="${!!gsolo}" title="Show only this group">solo</button></div>` +
-          gp.map((p) => `<div class="part${visible(p) ? "" : " dim"}${p.key === S.sel ? " sel" : ""}" data-key="${p.key}" title="${esc(p.note)}">
-            <input type="checkbox" data-pk="${p.key}" aria-label="Show ${esc(p.label)}" ${p.on && !S.hide.has(p.key) ? "checked" : ""}>
-            <span class="sw" style="background:${partColor(p)}"></span><span class="lbl">${esc(p.label)}${bedOnly(p) ? ' <small style="color:var(--muted)">· print bed only</small>' : how(p) ? `<small style="color:var(--muted)">- on ${esc(hostOf(p).label)}</small>` : ""}</span>
-            <span class="pid" data-copy="${esc(p.id)}" title="Copy id">${esc(p.id)}</span>
-            <button class="solo" data-solo="${p.key}" aria-pressed="${S.solo.has(p.key)}" title="Show only this part">◎</button></div>`).join("") + `</div>`;
-      }
-    }
-    $("parts").innerHTML = html || `<p class="foot">No parts match “${esc(S.filter)}”.</p>`;
-  }
-  $("parts").addEventListener("change", (e) => {
-    const t = e.target;
-    if (t.dataset.pk) { if (t.checked) S.hide.delete(t.dataset.pk); else S.hide.add(t.dataset.pk); }
-    else if (t.dataset.group) for (const p of P) if (p.vehicle === t.dataset.gv && p.group === t.dataset.group) { if (t.checked) S.hide.delete(p.key); else S.hide.add(p.key); }
-    update(S.mode === "print");
-  });
-  $("parts").addEventListener("click", (e) => {
-    const t = e.target;
-    if (t.matches("input")) return;
-    if (t.dataset.copy) return copy(t.dataset.copy);
-    if (t.dataset.solo) { const k = t.dataset.solo; if (S.solo.has(k) && S.solo.size === 1) S.solo.clear(); else S.solo = new Set([k]); return update(true); }
-    if (t.dataset.gsolo) { const [v, g] = t.dataset.gsolo.split("|"); const ks = P.filter((p) => p.vehicle === v && p.group === g).map((p) => p.key);
-      S.solo = ks.every((k) => S.solo.has(k)) && S.solo.size === ks.length ? new Set() : new Set(ks); return update(true); }
-    const row = t.closest(".part"); if (row) select(row.dataset.key);
-  });
-  $("parts").addEventListener("dblclick", (e) => { const row = e.target.closest(".part"); if (row) { select(row.dataset.key); frameSel(); } });
-  $("filter").addEventListener("input", (e) => { S.filter = e.target.value; renderParts(); });
-  $("showAll").onclick = () => { S.solo.clear(); S.hide.clear(); for (const p of P) p.on = true; update(true); };
-
+  
   function select(key) {
     S.sel = key && S.sel !== key ? key : key ? key : null;
     update(S.mode === "print");
@@ -1262,222 +1165,85 @@ const INLINE_BIN = "";
     if (row && S.ui) row.scrollIntoView({ block: "nearest" });
   }
 
-  // ---------- selected part card ----------
-  function renderCard() {
-    const p = S.sel && byKey[S.sel];
-    if (!p) { $("card").innerHTML = `<p class="hint">Click any part to see what it is, how it fits and how it prints.</p>`; return; }
-    const st = p.stats, yes = (b) => (b ? "yes" : "no");
-    const fits = st ? (st.fits_bed ? `<span class="flag ok">fits bed</span>` : `<span class="flag bad">too big for bed</span>`) : "";
-    const okf = st && st.ok === false ? `<span class="flag bad">${esc(st.why || "not printable")}</span>` : "";
-    $("card").innerHTML = `<h3>${esc(p.label)}</h3>
-      <button class="idchip" data-copy="${esc(p.id)}" title="Copy id">${esc(p.id)}</button>
-      <dl class="specs">
-        <dt>Vehicle</dt><dd>${VNAME[p.vehicle] || p.vehicle}</dd>
-        <dt>Module</dt><dd>parts/${esc(p.owner)}.py</dd>
-        <dt>Group · step</dt><dd>${esc(p.group)} · ${p.step + 1} ${esc(STEPS[p.step] || "")}${slots(p.step) > 1 ? `, goes in ${["first", "second", "third", "fourth", "fifth"][p.seq || 0]}` : ""}</dd>
-        <dt>Color</dt><dd style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><input type="color" class="cpick" id="partColour" value="${partColor(p)}" aria-label="Color for ${esc(p.id)}">
-          ${C.part_colours[p.id] ? `<span class="ovr">this part</span> <button class="mini" data-act="uncolour">use ${esc(roleName(p.filament))}</button>` : `${esc(roleName(p.filament))} <small style="color:var(--muted)">(role “${esc(p.filament)}”)</small>`}</dd>
-        <dt>Material</dt><dd>${how(p) ? `${esc(matOf(p))} <small style="color:var(--muted)">same as the ${esc(hostOf(p).label.toLowerCase())}, it is part of that print</small>` : allowedMats(p).length > 1 ? `<select id="partMat" aria-label="Material for ${esc(p.id)}">${allowedMats(p).map((m) => `<option ${m === matOf(p) ? "selected" : ""}>${m}</option>`).join("")}</select>
-          ${C.part_materials[p.id] ? ` <span class="ovr">this part</span>` : ""}` : esc(matOf(p))}${how(p) ? "" : ` <small style="color:var(--muted)">works in ${allowedMats(p).join(", ")}</small>`}</dd>
-        ${p.option ? `<dt>Kit option</dt><dd>${esc(p.option)} = ${esc(p.variant)}</dd>` : ""}
-        ${how(p) ? `<dt>Printed</dt><dd>as part of ${esc(hostOf(p).label)}, ${how(p) === "ams" ? "in its own color (AMS)" : p.mold.paint ? "raised: color it with a paint pen" : "as a recess: fill it with a paint pen"}</dd>` : `<dt>STL</dt><dd>${esc(p.stl)}.stl × ${qtyOf(p)}</dd>`}
-        ${st ? `<dt>Print size</dt><dd>${st.size.map((x) => x.toFixed(1)).join(" × ")} mm</dd>
-        <dt>Weight</dt><dd>${gramsOf(p).toFixed(1)} g each in ${matOf(p)} · ${st.volume_cm3} cm³</dd>` : ""}
-        <dt>Supports</dt><dd>${yes(p.supports)}</dd>
-        <dt>Size in model</dt><dd>${p.bbox[1].map((x, i) => (x - p.bbox[0][i]).toFixed(1)).join(" × ")} mm</dd>
-      </dl>
-      ${fits || okf || bedOnly(p) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${fits}${okf}${bedOnly(p) ? '<span class="flag warn">print bed only, not in the assembly</span>' : ""}</div>` : ""}
-      ${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
-      <div class="btns" style="margin-top:0">
-        <button class="btn" data-act="frame">Frame</button>
-        <button class="btn" data-act="solo" aria-pressed="${S.solo.has(p.key)}">Solo</button>
-        <button class="btn" data-act="hide">Hide</button>
-        <button class="btn" data-act="print">${S.mode === "print" ? "Assembled view" : "Show on bed"}</button>
-      </div>`;
-  }
-  $("card").addEventListener("click", (e) => {
-    const t = e.target.closest("[data-copy],[data-act]"); if (!t) return;
-    if (t.dataset.copy) return copy(t.dataset.copy);
-    const k = S.sel, a = t.dataset.act;
-    if (a === "frame") frameSel();
-    if (a === "uncolour") { delete C.part_colours[byKey[k].id]; configChanged(); }
-    if (a === "solo") { if (S.solo.has(k) && S.solo.size === 1) S.solo.clear(); else S.solo = new Set([k]); update(true); }
-    if (a === "hide") { S.hide.add(k); S.sel = null; update(true); }
-    if (a === "print") { S.mode = S.mode === "print" ? "asm" : "print"; S.plates = false; update(true); goView(S.view, false); }
-  });
-
-  $("card").addEventListener("input", (e) => { if (e.target.id === "partColour" && S.sel) { C.part_colours[byKey[S.sel].id] = e.target.value.toLowerCase(); recolor(); } });
-  $("card").addEventListener("change", (e) => {
-    if (!S.sel) return; const p = byKey[S.sel];
-    if (e.target.id === "partColour") { C.part_colours[p.id] = e.target.value.toLowerCase(); configChanged(); }
-    if (e.target.id === "partMat") { const m = e.target.value; if (m === matOf({ ...p, id: "__none__" })) delete C.part_materials[p.id]; else C.part_materials[p.id] = m; configChanged(); }
-  });
-
+  
   // ---------- kit config: options, colour roles, materials, import/export ----------
   function configChanged(rebuild = true) { saveConfig(); applyHow(); update(rebuild); }
   function renderConfig() {
-    $("opts").innerHTML = Object.entries(OPTIONS).map(([k, o]) => `<div class="opt"><span class="olbl">${esc((OPT_NAME[k] || k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>
+    $("opts").innerHTML = Object.entries(OPTIONS).filter(([k]) => k !== "plate" && (k !== "spare" || S.vehicle !== "terra")).map(([k, o]) => `<div class="opt"><span class="olbl">${esc((OPT_NAME[k] || k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>
       <div class="seg wrap" role="group" aria-label="${esc(k)}">${Object.keys(o.variants).map((v) => `<button data-opt="${esc(k)}" data-variant="${esc(v)}" aria-pressed="${C.options[k] === v}">${esc(v)}</button>`).join("")}</div>
       <span class="odesc">${esc(o.variants[C.options[k]] || "")}${k === "lights" || P.some((p) => p.option === k) ? "" : " · no parts built for this option yet"}</span></div>`).join("") || `<p class="foot">No kit options yet.</p>`;
-    $("matSeg").innerHTML = RIGID.map((m) => `<button data-mat="${m}" aria-pressed="${C.material === m}">${m} <small style="font-weight:400">${MATS[m].density}</small></button>`).join("");
-    const used = {};
-    for (const p of P) if (inKit(p)) used[p.filament] = (used[p.filament] || 0) + 1;
-    renderSpools(used);
-    const D = defaultConfig();
-    $("roles").innerHTML = Object.keys(used).sort((a, b) => (a === "paint" ? -1 : b === "paint" ? 1 : a.localeCompare(b))).map((r) => {
-      const def = (D.colours[r] || M.filament[r] || "").toLowerCase(), cur = wish(r), sp = C.match ? roleSpools(r) : null, as = sp && [...new Set(sp.map(([, k]) => k).filter((k) => k >= 0))].map((k) => esc(spoolName(k)));
-      const quick = (QUICK[r] || []).map(([n, h]) => { const x = h === "paint" ? wish("paint") : h; return `<button class="qpick" data-quick="${esc(r)}" data-hex="${x}" title="${esc(n)}" aria-label="${esc(roleName(r) + ": " + n)}" aria-pressed="${cur === x}" style="background:${x}"></button>`; }).join("");
-      return `<div class="role"><input type="color" class="cpick" data-role="${esc(r)}" value="${cur}" aria-label="Color for ${esc(roleName(r))}">
-        <span>${esc(roleName(r))} <small>${used[r]} parts · ${cur.toUpperCase()}${!sp ? "" : !sp.length ? " - paint pen" : as.length ? ` - prints as ${as.join(" + ")}` : ""}</small>${quick ? `<span class="quick">${quick}</span>` : ""}</span>
-        <button class="mini" data-rolereset="${esc(r)}" ${cur === def ? "hidden" : ""}>reset</button>
-        <button class="solo" data-rolesolo="${esc(r)}" aria-pressed="${roleSoloed(r)}" title="Show only the ${esc(roleName(r))} parts">solo</button></div>`;
-    }).join("") + (Object.keys(C.part_colours).length ? `<p class="foot" style="margin:4px 0 0">${Object.keys(C.part_colours).length} part color override(s): ${Object.keys(C.part_colours).map(esc).join(", ")} <button class="mini" data-clearparts="1">clear</button></p>` : "");
-    if (document.activeElement !== $("cfgText")) $("cfgText").value = JSON.stringify(exportConfig(), null, 1);
-  }
+    $("matSeg").innerHTML = RIGID.map((m) => `<button data-mat="${m}" aria-pressed="${C.material === m}">${m}</button>`).join("");
+      }
   $("opts").addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; C.options[b.dataset.opt] = b.dataset.variant;
     if (S.sel && !inKit(byKey[S.sel])) S.sel = null; configChanged(); });
   $("matSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-mat]"); if (b) { C.material = b.dataset.mat; configChanged(); } });
-  $("roles").addEventListener("input", (e) => { const r = e.target.dataset.role; if (r) { C.colours[r] = e.target.value.toLowerCase(); recolor(); } });
-  $("roles").addEventListener("change", (e) => { const r = e.target.dataset.role; if (r) { C.colours[r] = e.target.value.toLowerCase(); configChanged(); } });
-  // show only one colour role: solo every in-kit part of that filament; click again to clear
-  const roleKeys = (r) => P.filter((p) => p.filament === r && inKit(p)).map((p) => p.key);
-  function roleSoloed(r) { const ks = roleKeys(r); return !!ks.length && S.solo.size === ks.length && ks.every((k) => S.solo.has(k)); }
-  const spoolName = (i) => C.filaments[i].name || C.filaments[i].hex.toUpperCase();
-  function renderSpools(used) {
-    const F = C.filaments;
-    $("spools").innerHTML = F.map((f, i) => `<div class="spool"><input type="color" class="cpick" data-sp="${i}" data-f="hex" value="${f.hex}" aria-label="Color of filament ${i + 1}">
-      <input class="spname" data-sp="${i}" data-f="name" value="${esc(f.name)}" placeholder="Name, like Matte black" maxlength="40" aria-label="Name of filament ${i + 1}">
-      <select data-sp="${i}" data-f="mat" aria-label="Material of filament ${i + 1}">${Object.keys(MATS).map((m) => `<option ${m === f.mat ? "selected" : ""}>${m}</option>`).join("")}</select>
-      <label class="chk" title="See-through filament, for the windows"><input type="checkbox" data-sp="${i}" data-f="clear" ${f.clear ? "checked" : ""}> clear</label>
-      <button class="mini" data-spdel="${i}" aria-label="Remove filament ${i + 1}">remove</button></div>`).join("") || `<p class="foot" style="margin:4px 0">Add the spools you have. The kit then picks the nearest one for every part, shows the truck in those colors and packs the plates by spool.</p>`;
-    $("spMatch").checked = C.match; $("spMatch").disabled = !F.length;
-    const ams = C.options.lights === "ams", need = {};       // role -> grams printed in it (a light for the paint pen needs no spool)
-    for (const p of P) if (shownVehs().includes(p.vehicle) && inKit(p) && !bedOnly(p) && (!how(p) || ams)) need[p.filament] = (need[p.filament] || 0) + (how(p) ? 0 : gramsOf(p));
-    const pens = [...new Set(P.filter((p) => shownVehs().includes(p.vehicle) && inKit(p) && how(p) === "paint").map((p) => roleName(p.filament).toLowerCase()))];
-    const clash = [];              // [role, plastics]: no spool of that plastic
-    let html = "";
-    if (C.match) {
-      const rows = Object.keys(need).sort((a, b) => need[b] - need[a]), load = new Map(); let miss = 0;
-      html += rows.map((r) => {
-        const got = roleSpools(r), lack = got.filter(([m, k]) => wrongPlastic(r, m, k)).map(([m]) => m), i = (got.find(([m, k]) => k >= 0 && !lack.includes(m)) || got.find(([, k]) => k >= 0) || [0, -1])[1], d = i < 0 ? 0 : colourDist(wish(r), F[i].hex);
-        if (lack.length) clash.push([r, lack]); else if (i < 0) miss++;
-        for (const k of new Set(got.map(([, k]) => k))) if (k >= 0) load.set(k, (load.get(k) || 0) + need[r]);
-        const tag = lack.length ? `<span class="flag bad">needs ${lack.join(" + ")}</span>` : i < 0 ? `<span class="flag bad">none fits</span>` : d < 12 ? `<span class="flag ok">close</span>` : d < 30 ? `<span class="flag warn">similar</span>` : `<span class="flag warn">different</span>`;
-        return `<div class="maprow"><span class="sw" style="background:${wish(r)}"></span><span>${esc(roleName(r))}</span>
-          <select data-map="${esc(r)}" aria-label="Filament for ${esc(roleName(r))}"><option value="">Nearest${C.map[r] === undefined && i >= 0 ? ": " + esc(spoolName(i)) : ""}</option>${F.map((f, k) => (flexRole(r) ? !MATS[f.mat].rigid : MATS[f.mat].rigid) ? `<option value="${k}" ${C.map[r] === k ? "selected" : ""}>${esc(nameMat(spoolName(k), f.mat))}</option>` : "").join("")}</select>${tag}</div>`;
-      }).join("");
-      const order = [...load].sort((a, b) => b[1] - a[1]).map(([i]) => i), rigid = order.filter((i) => MATS[F[i].mat].rigid), flex = order.filter((i) => !MATS[F[i].mat].rigid);
-      html += `<p class="foot" style="margin:6px 0 0">Uses ${load.size} of your ${F.length} spools.${rigid.length > 4 ? ` For a 4-slot AMS: load ${rigid.slice(0, 4).map((i) => esc(spoolName(i))).join(", ")} first, then change to ${rigid.slice(4).map((i) => esc(spoolName(i))).join(", ")} for the last plates.` : rigid.length ? " They fit in one 4-slot AMS." : ""}${flex.length ? " TPU goes on the outside spool, not in the AMS." : ""}${miss ? ` ${miss} colour${miss > 1 ? "s have" : " has"} no spool that fits yet.` : ""}</p>`;
-    }
-    if (clash.length) html += `<p class="foot" style="margin:6px 0 0">You need ${clash.map(([r, m]) => `${esc(roleName(r).toLowerCase())} in ${m.join(" and ")}`).join(", ")}: some of those lights print inside a bigger part, and PLA and PETG do not stick to each other. Add that spool, print the bigger part in the other plastic, or choose the paint pen.</p>`;
-    if (pens.length) html += `<p class="foot" style="margin:6px 0 0">Paint pens for the small lights and scripts: ${pens.map(esc).join(", ")}.</p>`;
-    $("spMap").innerHTML = html;
-  }
-  $("spools").addEventListener("change", (e) => { const t = e.target, f = C.filaments[t.dataset.sp]; if (!f) return; f[t.dataset.f] = t.type === "checkbox" ? t.checked : t.dataset.f === "hex" ? t.value.toLowerCase() : t.value; configChanged(); });
-  $("spools").addEventListener("click", (e) => { const b = e.target.closest("[data-spdel]"); if (!b) return; const k = +b.dataset.spdel; C.filaments.splice(k, 1);
-    C.map = Object.fromEntries(Object.entries(C.map).filter(([, v]) => v !== k).map(([r, v]) => [r, v > k ? v - 1 : v])); if (!C.filaments.length) C.match = false; configChanged(); });
-  $("spAdd").onclick = () => { C.filaments.push({ hex: "#1f2124", mat: C.material, name: "", clear: false }); C.match = true; configChanged(); };
-  $("spKit").onclick = () => {           // start from the kit's own colours: one spool per colour in use
-    const seen = new Set(C.filaments.map((f) => f.hex + f.mat));
-    for (const p of P) { if (!inKit(p) || bedOnly(p) || how(p) === "paint") continue; const hex = wish(p.filament), m = flexRole(p.filament) ? "TPU" : C.material; if (seen.has(hex + m)) continue; seen.add(hex + m);
-      C.filaments.push({ hex, mat: m, name: roleName(p.filament), clear: p.filament === "clear" }); }
-    C.match = true; configChanged(); };
-  $("spMatch").onchange = (e) => { C.match = e.target.checked; configChanged(); };
-  $("spMap").addEventListener("change", (e) => { const r = e.target.dataset.map; if (!r) return; if (e.target.value === "") delete C.map[r]; else C.map[r] = +e.target.value; configChanged(); });
-  $("roles").addEventListener("click", (e) => {
-    const t = e.target;
-    if (t.dataset.quick) { C.colours[t.dataset.quick] = t.dataset.hex; configChanged(); return; }
-    if (t.dataset.rolesolo) { const r = t.dataset.rolesolo; S.solo = roleSoloed(r) ? new Set() : new Set(roleKeys(r)); update(true); renderConfig(); return; }
-    if (t.dataset.rolereset) { const D = defaultConfig(); if (D.colours[t.dataset.rolereset]) C.colours[t.dataset.rolereset] = D.colours[t.dataset.rolereset]; else delete C.colours[t.dataset.rolereset]; configChanged(); }
-    if (t.dataset.clearparts) { C.part_colours = {}; configChanged(); }
-  });
-  $("cfgReset").onclick = () => { C = defaultConfig(); configChanged(); toast("Back to the standard kit"); };
-  $("cfgCopy").onclick = () => { const t = JSON.stringify(exportConfig(), null, 1); copyRaw(t, "Copied kit.json"); };
-  $("cfgApply").onclick = () => {
-    try { C = loadConfig(JSON.parse($("cfgText").value)); configChanged(); toast("Kit config applied"); }
-    catch (err) { toast("That isn't valid JSON: " + err.message); }
-  };
-
-  // ---------- paint ----------
-  function renderPaints() {
-    const cur = paintHex();
-    const list = M.paints || [];
-    $("paints").innerHTML = list.map((x) => `<button style="background:${x.hex}" data-paint="${x.hex}" title="${esc(x.name)}" aria-label="${esc(x.name)}" aria-pressed="${cur === x.hex}"></button>`).join("") +
-      `<button style="background:${M.filament.paint}" data-paint="" title="Kit default" aria-label="Kit default" aria-pressed="${cur === M.filament.paint.toLowerCase()}"></button>` +
-      `<label class="custom" style="display:block;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1px var(--line)" title="Custom color"><input type="color" id="customPaint" value="${cur}" aria-label="Custom color"></label>`;
-    const pn = list.find((x) => x.hex === cur);
-    $("paintName").textContent = "Body paint: " + (pn ? pn.name : cur === M.filament.paint.toLowerCase() ? "Kit default" : "Custom") + " " + cur.toUpperCase();
-    $("paintCount").textContent = list.length ? `${list.length} Scout paints as presets` : "";
-    $("finishSeg").innerHTML = finishes.map((f) => `<button data-finish="${f.value}" aria-pressed="${S.finish === f.value}">${esc(f.display)}</button>`).join("");
-  }
-  $("paints").addEventListener("click", (e) => { const b = e.target.closest("[data-paint]"); if (!b) return; C.colours.paint = (b.dataset.paint || M.filament.paint).toLowerCase(); configChanged(); });
-  $("paints").addEventListener("input", (e) => { if (e.target.id === "customPaint") { C.colours.paint = e.target.value.toLowerCase(); recolor(); $("paintName").textContent = "Body paint: Custom " + C.colours.paint.toUpperCase(); } });
-  $("paints").addEventListener("change", (e) => { if (e.target.id === "customPaint") configChanged(); });
-  $("finishSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-finish]"); if (b) { S.finish = b.dataset.finish; update(); } });
-
-  // ---------- BOM ----------
-  function renderBom() {
-    // one group per printer load: the colour + material actually chosen; in-kit variants only
-    const groups = new Map();
-    for (const p of P) {
-      if (!shownVehs().includes(p.vehicle) || !printed(p)) continue;
-      const hex = partColor(p), mat = matOf(p), key = hex + "|" + mat;
-      const g = groups.get(key) || { hex, mat, rows: new Map(), roles: new Set() }; groups.set(key, g);
-      g.roles.add(p.filament);
-      const rk = p.vehicle + "/" + p.stl;
-      const r = g.rows.get(rk) || { p, qty: 0 }; g.rows.set(rk, r); r.qty++;
-    }
-    const both = S.vehicle === "both";
-    let html = `<p class="foot" style="margin:8px 0 0">Kit: ${Object.entries(C.options).map(([k, v]) => `${esc(k.replace(/_/g, " "))} = <b>${esc(v)}</b>`).join(" · ") || "no options"} · rigid parts in <b>${C.material}</b></p>`;
-    let grand = 0, pieces = 0;
-    const order = [...groups.values()].sort((a, b) => a.mat.localeCompare(b.mat) || colourName(a.hex).localeCompare(colourName(b.hex)));
-    for (const g of order) {
-      const rows = [...g.rows.values()].sort((a, b) => a.p.vehicle.localeCompare(b.p.vehicle) || a.p.stl.localeCompare(b.p.stl));
-      const gt = rows.reduce((a, r) => a + gramsOf(r.p) * r.qty, 0), gp = rows.reduce((a, r) => a + r.qty, 0);
-      grand += gt; pieces += gp;
-      html += `<div class="bomgroup"><span class="sw" style="background:${g.hex}"></span><b>${esc(nameMat(colourName(g.hex, g.mat), g.mat))}</b>
-        <span class="foot">${g.hex.toUpperCase()} · roles ${[...g.roles].map(esc).join(", ")} · ${gp} pieces · ${gt.toFixed(0)} g</span></div>
-        <table class="bom"><thead><tr>${both ? "<th>Vehicle</th>" : ""}<th>STL</th><th>Part</th><th class="num">Qty</th><th class="num">Size mm (X × Y × Z)</th><th class="num">g each</th><th class="num">g total</th><th>Supports</th><th>Bed</th><th>Mesh</th></tr></thead><tbody>` +
-        rows.map(({ p, qty }) => { const st = p.stats || {}; return `<tr data-key="${p.key}">${both ? `<td>${VNAME[p.vehicle] || p.vehicle}</td>` : ""}<td class="mono">${esc(p.stl)}</td><td>${esc(p.label)}</td><td class="num">${qty}</td>
-          <td class="num mono">${st.size ? st.size.map((x) => x.toFixed(1)).join(" × ") : "–"}</td><td class="num">${gramsOf(p).toFixed(1)}</td><td class="num">${(gramsOf(p) * qty).toFixed(1)}</td>
-          <td>${p.supports ? '<span class="flag warn">yes</span>' : "no"}</td>
-          <td>${st.fits_bed === false ? '<span class="flag bad">too big</span>' : '<span class="flag ok">fits</span>'}</td>
-          <td>${st.ok === false ? `<span class="flag bad">${esc(st.why || "bad")}</span>` : '<span class="flag ok">ok</span>'}</td></tr>`; }).join("") + `</tbody></table>`;
-    }
-    const byMat = {};
-    for (const g of order) byMat[g.mat] = (byMat[g.mat] || 0) + [...g.rows.values()].reduce((a, r) => a + gramsOf(r.p) * r.qty, 0);
-    const mo = P.filter((p) => shownVehs().includes(p.vehicle) && inKit(p) && how(p));
-    if (mo.length) html += `<p class="foot" style="margin:10px 0 0">${mo.length} small lights and scripts are part of the big prints: ${how(mo[0]) === "ams" ? "the AMS prints them in" : "color them with a paint pen in"} ${[...new Set(mo.map((p) => roleName(p.filament).toLowerCase()))].map(esc).join(", ")}.</p>`;
-    $("bomBody").innerHTML = order.length ? html : `<p class="foot">No print data yet. Run build.py.</p>`;
-    $("bomSum").textContent = `${order.length} color loads · ${pieces} pieces · ${grand.toFixed(0)} g (${Object.entries(byMat).map(([m, g]) => `${m} ${g.toFixed(0)} g`).join(", ")}) · solid volume × density`;
-  }
-  $("bomBtn").onclick = () => { $("bom").hidden = !$("bom").hidden; if (!$("bom").hidden) renderBom(); syncHash(); };
-  $("bomClose").onclick = () => { $("bom").hidden = true; syncHash(); };
-  $("bomBody").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-key]"); if (!tr) return;
-    $("bom").hidden = true; select(tr.dataset.key);
-  });
-
+    $("cfgReset").onclick = () => { C = defaultConfig(); configChanged(); toast("Back to the standard kit"); };
+  
   
   // ---------- download: the 3mf is packed here in the browser (js/pack.js) ----------
   let PD = null, busy = false; const MESH = {}, lastPlan = {};
-  for (const id of ["introSec", "optSec", "spoolSec", "colorSec", "cardSec", "asmSec", "displaySec", "partsSec", "cfgSec", "shareSec", "aboutSec", "getSec"]) $("panel").append($(id));
+  $("pane2").append($("optSec")); $("pane3").append($("asmSec"), $("shareSec"), $("aboutSec"));
+  const LAST_TAB = 3, NEXT = { 1: "Next: options", 2: "Next: print" };
+  // [name, hex]; the basic black, gray, silver, white and red are the kit's own, so parts that share one share a plate
+  const BLACK = ["Black", M.filament.black], GRAY = ["Gray", M.filament.grey], SILVER = ["Silver", M.filament.silver], WHITE = ["White", M.filament.white], RED = ["Red", M.filament.red], BLUE = ["Blue", "#1f3f9b"], GREEN = ["Green", "#3c7a48"];
+  const PICKS = [
+    ["paint", "Body", [WHITE, GRAY, BLACK, RED, ["Orange", "#d9652b"], BLUE, GREEN], [
+      ["New Scout", [["Pacific Mist", "#9dbabc"], ["Silo Green", "#66603f"], ["Traveler reveal red", "#a63a22"], ["Terra reveal blue", "#506788"]]],
+      ["Classic Scout, 1980", [["Saffron Yellow", "#ecd167"], ["Copper", "#7f2817"], ["Winter White", "#e1e0db"], ["Embassy Gray", "#9b9a9b"], ["Concord Blue", "#3e6881"], ["Dark Brown", "#482e1d"], ["Green Metallic", "#2f3a2a"], ["Tahitian Red", "#723322"]]]]],
+    ["roof", "Roof", [BLACK, WHITE, GRAY, SILVER, RED, BLUE, ["Midnight Brown", "#43332e"]], []],
+    ["interior", "Seats", [BLACK, GRAY, WHITE, ["Tan", "#c3a27a"], ["Brown", "#5b3d2a"], RED, BLUE], [
+      ["New Scout", [["Cognac", "#c4623a"], ["Saddle", "#a5673d"], ["Light gray", "#cfcfcc"]]],
+      ["Classic Scout, 1980", [["Russet", "#744a40"], ["Sierra Tan", "#987b6c"], ["Tartan Blue", "#4276a6"]]]]],
+    ["rim", "Rims", [BLACK, ["Dark gray", "#45484c"], GRAY, SILVER, WHITE, ["Bronze", "#7a5c3a"], ["Gold", "#b8963e"]], []],
+  ];
+  const pickName = (r) => { const [, , base, sets] = PICKS.find((x) => x[0] === r), hit = [...base, ...sets.flatMap((x) => x[1])].find(([, h]) => h === wish(r)); return hit ? hit[0] : r === "roof" && wish(r) === wish("paint") ? "Same as the body" : "Custom " + wish(r); };
+  function setPick(r, hex) { const same = wish("roof") === wish("paint"); C.colours[r] = hex.toLowerCase(); if (r === "paint" && same) C.colours.roof = C.colours.paint; }
+  function renderPicks() {
+    const dot = (r, [n, h]) => `<button style="background:${h}" data-pick="${r}" data-hex="${h}" title="${esc(n)}" aria-label="${esc(n)}" aria-pressed="${wish(r) === h}"></button>`;
+    $("picks").innerHTML = PICKS.map(([r, label, base, sets]) => { const own = ![...base, ...sets.flatMap((x) => x[1])].some(([, h]) => h === wish(r)) && !(r === "roof" && wish(r) === wish("paint"));
+      return `<section class="pick" aria-label="${label} color"><h3>${label}<span id="pn-${r}">${esc(pickName(r))}</span></h3>
+        <div class="dots">${base.map((x) => dot(r, x)).join("")}<label title="Any color"${own ? ` class="on" style="background:${wish(r)}"` : ""}><input type="color" data-any="${r}" value="${wish(r)}" aria-label="Any color for the ${label.toLowerCase()}"></label></div>
+        ${sets.map(([t, list]) => `<div class="set">${esc(t)}</div><div class="dots">${list.map((x) => dot(r, x)).join("")}</div>`).join("")}
+        ${r === "roof" ? `<button class="btn" data-pick="roof" data-hex="body" aria-pressed="${wish("roof") === wish("paint")}">Same as the body</button>` : ""}</section>`; }).join("");
+  }
+  $("picks").addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (!b) return; const r = b.dataset.pick, h = b.dataset.hex; setPick(r, h === "body" ? wish("paint") : h); configChanged();
+    const again = $("picks").querySelector(`[data-pick="${r}"][data-hex="${h}"]`); if (again) again.focus({ preventScroll: true }); });
+  $("picks").addEventListener("input", (e) => { const r = e.target.dataset.any; if (r) { setPick(r, e.target.value); recolor(); $("pn-" + r).textContent = "Custom " + e.target.value; } });
+  $("picks").addEventListener("change", (e) => { if (e.target.dataset.any) configChanged(); });
+  function renderWizard() {
+    document.querySelectorAll("#wsteps button").forEach((b) => (+b.dataset.tab === TAB ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
+    for (let i = 1; i <= LAST_TAB; i++) $("pane" + i).hidden = i !== TAB;
+    $("wback").hidden = TAB === 1; $("wnext").hidden = TAB === LAST_TAB; $("wnext").textContent = NEXT[TAB] || "";
+    if (!$("picks").contains(document.activeElement) || document.activeElement.type !== "color") renderPicks();
+    document.querySelectorAll("#prSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bed === C.options.plate)));
+    $("bedNote").textContent = C.options.plate === "small" ? `For beds from 180 x 180 mm, like a Bambu A1 mini, and for anything under 250 mm. ${S.vehicle === "terra" ? "The chassis comes" : S.vehicle === "both" ? "Both chassis and the Traveler's body come" : "The chassis and the body come"} in two halves that you glue together.`
+      : "For beds of 250 x 250 mm and up, like the Bambu A1, P1, P2S and X1. Every part prints in one piece.";
+    renderGet();
+  }
+  $("prSeg").onclick = (e) => { const b = e.target.closest("[data-bed]"); if (b) { C.options.plate = b.dataset.bed; configChanged(); } };
+  function goTab(t) { TAB = t; $("plates").hidden = true; renderWizard(); syncHash(); $("panel").scrollTop = 0; if (innerWidth <= 760) $("panel").scrollIntoView({ block: "start" }); }
+  $("wsteps").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) goTab(+b.dataset.tab); };
+  $("wback").onclick = () => goTab(TAB - 1); $("wnext").onclick = () => goTab(TAB + 1);
   try { const r = await fetch("data/print.json"); if (!r.ok) throw new Error("data/print.json " + r.status); PD = await r.json(); } catch (e) { return fail("Could not load the print settings (" + e.message + ")."); }
-  function packed(v) { const kit = exportConfig(), its = ScoutPack.items(PD, kit, v); return { its, plan: ScoutPack.plan(PD, its, kit.filaments || []) }; }
+  // the four picks name their filament in the 3mf: "Pacific Mist PETG"
+  const kitOf = () => ({ ...exportConfig(), filaments: PICKS.map(([r, label]) => ({ name: /^(Custom|Same)/.test(pickName(r)) ? "" : pickName(r), label, colour: wish(r), material: C.material }))
+    .map((f, i, a) => ({ ...f, name: f.name || (a.find((x) => x.name && x.colour === f.colour) || {}).name || `${f.label} color` })).filter((f, i, a) => a.findIndex((x) => x.colour === f.colour) === i) });
+  function packed(v) { const kit = kitOf(), pd = ScoutPack.forBed(PD, C.options.plate), its = ScoutPack.items(pd, kit, v); return { pd, its, plan: ScoutPack.plan(pd, its, kit.filaments) }; }
   function renderGet() {
     if (busy) return;
     $("get").innerHTML = shownVehs().map((v) => {
       try {
         const { its, plan } = lastPlan[v] = packed(v), g = P.filter((p) => p.vehicle === v && printed(p) && !bedOnly(p)).reduce((a, p) => a + gramsOf(p), 0);
-        return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${plan.plates.length} plates, ${its.length} pieces, at most ${Math.ceil(g / 10) * 10} g</small></span><button class="btn primary" data-get="${v}">Download 3mf</button></div>`;
+        return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${plan.plates.length} plates, ${its.length} pieces, at most ${Math.ceil(g / 10) * 10} g of filament</small></span><button class="btn primary" data-get="${v}">Download 3mf</button></div>`;
       } catch (e) { return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${esc(e.message)}</small></span></div>`; }
-    }).join("");
+    }).join("") + `<button class="btn" id="platesBtn" style="margin-top:12px">See what is on each plate</button>`;
+    $("platesBtn").onclick = () => { $("plates").hidden = false; renderPlates(); };
     if (!$("plates").hidden) renderPlates();
   }
   function renderPlates() {
     const tpu = shownVehs().some((v) => lastPlan[v].plan.slots.some((k) => k.endsWith("|TPU")));
     $("platesBody").innerHTML = `<h3>What to do next</h3><ol>
-        <li>Open the file in OrcaSlicer. It is set up for a Bambu Lab P2S with a 0.4 nozzle; for another printer, choose yours there. The bed has to be 256 x 256 mm or larger.</li>
+        <li>Open the file in OrcaSlicer. It is set up for a Bambu Lab ${C.options.plate === "small" ? "A1 mini" : "P2S"} with a 0.4 nozzle: if yours is another printer, choose it there first.</li>
         <li>Match each filament in the file to the spool you load.${tpu ? " TPU goes on the outside spool, not through the AMS." : ""}</li>
         <li>Slice every plate and look for warnings before you print, above all on the body and the chassis.</li>
         <li>Print, then use Play build on this page to see the order the parts go together.</li></ol>`
@@ -1490,14 +1256,15 @@ const INLINE_BIN = "";
   $("get").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-get]"); if (!b || busy) return;
     const v = b.dataset.get, say = (t) => { $("getMsg").hidden = !t; $("getMsg").textContent = t; };
+    const name = `scout_${v}_kit${C.options.plate === "small" ? "_small_bed" : ""}.3mf`;
     busy = true; $("get").querySelectorAll("button").forEach((x) => { x.disabled = true; });
     try {
-      const { its, plan } = packed(v), need = ScoutPack.meshPaths(its).filter((p) => !MESH[p]); let got = 0;
+      const { pd, its, plan } = packed(v), need = ScoutPack.meshPaths(its).filter((p) => !MESH[p]); let got = 0;
       say("Loading the parts...");
       await Promise.all(need.map(async (p) => { const r = await fetch(p); if (!r.ok) throw new Error(`${p} ${r.status}`); MESH[p] = await ScoutPack.mesh(new Uint8Array(await r.arrayBuffer())); say(`Loading the parts: ${++got} of ${need.length}`); }));
-      const z = await ScoutPack.build(PD, its, MESH, plan, (f) => say(`Packing the plates: ${Math.round(f * 100)}%`));
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "model/3mf" })); a.download = `scout_${v}_kit.3mf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      say(`Saved scout_${v}_kit.3mf, ${(z.length / 1e6).toFixed(1)} MB.`); $("bom").hidden = true; $("plates").hidden = false; document.documentElement.dataset.got = `${v}:${z.length}`;
+      const z = await ScoutPack.build(pd, its, MESH, plan, (f) => say(`Packing the plates: ${Math.round(f * 100)}%`));
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "model/3mf" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      say(`Saved ${name}, ${(z.length / 1e6).toFixed(1)} MB.`); $("plates").hidden = false; document.documentElement.dataset.got = `${v}:${z.length}`;
     } catch (err) { say("That did not work: " + err.message); }
     busy = false; renderGet();
   });
@@ -1518,8 +1285,8 @@ const INLINE_BIN = "";
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
     const h = hitAt(e);
     if (measuring) { if (h) addMeasure(h.point); return; }
-    if (h) select(h.object.userData.part.key); else if (S.sel) { S.sel = null; update(S.mode === "print"); }
-  });
+    if (h) toast(h.object.userData.part.label);
+      });
   function addMeasure(pt) {
     if (mpts.length >= 2) { mpts = []; measureRoot.clear(); }
     mpts.push(pt.clone());
@@ -1545,11 +1312,7 @@ const INLINE_BIN = "";
   // ---------- copy ----------
   let toastT = null;
   function toast(msg) { $("toast").textContent = msg; $("toast").classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("on"), 1600); }
-  function copyRaw(text, msg) {
-    try { navigator.clipboard.writeText(text).then(() => toast(msg), () => { $("cfgText").select(); toast("Press Cmd+C to copy the selected JSON"); }); }
-    catch (e) { $("cfgText").select(); toast("Press Cmd+C to copy the selected JSON"); }
-  }
-  function copy(text) {
+    function copy(text) {
     const done = () => toast("Copied " + text);
     try { navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text)); } catch (e) { fallbackCopy(text); }
   }
@@ -1560,8 +1323,7 @@ const INLINE_BIN = "";
     if (ok) setTimeout(() => { i.value = old; }, 50);
   }
     $("copyView").onclick = () => { const t = location.href.split("#")[0] + "#" + stateString(); try { navigator.clipboard.writeText(t).then(() => toast("Link copied"), () => fallbackCopy(t)); } catch (e) { fallbackCopy(t); } };
-  $("viewStr").addEventListener("keydown", (e) => { if (e.key === "Enter") { applyHash(e.target.value.trim().replace(/^[^#]*#/, "")); toast("View applied"); } });
-
+  
   // ---------- controls wiring ----------
   $("vehSeg").onclick = (e) => { const b = e.target.closest("[data-veh]"); if (!b) return; S.vehicle = b.dataset.veh;
     if (S.sel && !shownVehs().includes(byKey[S.sel].vehicle)) { const id = byKey[S.sel].id; S.sel = resolveIds([id])[0] || null; }
@@ -1571,15 +1333,7 @@ const INLINE_BIN = "";
   document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => goView(b.dataset.view)));
   $("step").addEventListener("input", (e) => { stopPlay(); S.step = +e.target.value; update(); });
   $("explode").addEventListener("input", (e) => { S.explode = +e.target.value; update(); });
-    $("edges").addEventListener("change", (e) => { S.edges = e.target.checked; update(S.mode === "print"); });
-  $("xray").addEventListener("change", (e) => { S.xray = e.target.checked; update(); });
-  $("spin").addEventListener("change", (e) => { S.spin = e.target.checked; update(); });
-  $("overhang").addEventListener("change", (e) => { S.overhang = e.target.checked; update(); });
-  $("section").addEventListener("change", (e) => { S.section = e.target.checked; update(); });
-  $("secAxis").addEventListener("change", (e) => { S.secAxis = e.target.value; const b = sceneBox(); S.secPos = b.isEmpty() ? 0 : +b.getCenter(new THREE.Vector3()).getComponent({ x: 0, y: 1, z: 2 }[S.secAxis]).toFixed(1); S.section = true; update(); });
-  $("secFlip").addEventListener("change", (e) => { S.secFlip = e.target.checked; S.section = true; update(); });
-  $("secPos").addEventListener("input", (e) => { S.secPos = +e.target.value; S.section = true; update(); });
-  $("prev").onclick = () => { stopPlay(); S.step = Math.max(0, S.step - 1); update(); };
+      $("prev").onclick = () => { stopPlay(); S.step = Math.max(0, S.step - 1); update(); };
   $("next").onclick = () => { stopPlay(); S.step = Math.min(LAST, S.step + 1); stepAnim = { t0: performance.now(), step: S.step }; update(); };
   let playT = null;
   function stopPlay() { if (playT) { clearTimeout(playT); playT = null; $("play").textContent = "Play build"; } }
@@ -1597,7 +1351,7 @@ const INLINE_BIN = "";
   };
   window.addEventListener("keydown", (e) => {
     if (e.target.matches("input, select, textarea")) return;
-    if (e.key === "Escape") { if (measuring) setMeasure(false); else if (!$("bom").hidden) $("bom").hidden = true; else if (!$("plates").hidden) $("plates").hidden = true; else { S.sel = null; S.solo.clear(); update(true); } }
+    if (e.key === "Escape") { if (measuring) setMeasure(false);  else if (!$("plates").hidden) $("plates").hidden = true; else { S.sel = null; S.solo.clear(); update(true); } }
     if (e.key === "f" || e.key === "F") frameSel();
   });
 
@@ -1608,7 +1362,7 @@ const INLINE_BIN = "";
     ground.material.color = g; ground.material.vertexColors = false; ground.material.needsUpdate = true;
     recolor();
     if (S.mode === "print") buildPrint();
-    renderParts(); kick();
+     kick();
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
   new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

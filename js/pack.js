@@ -8,7 +8,8 @@ const ScoutPack = (() => {
   "use strict";
   const clean = (s) => s.replace(/[<>:;/\\|?*"&]/g, "-");
   const title = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-  const uuid = () => crypto.randomUUID();
+  // (randomUUID is missing on a plain http address, like a phone looking at the page on your computer)
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
 
   // ---------- which parts, in which colour and plastic (make_3mf.apply_kit + select) ----------
   function items(P, kit, vehicle) {
@@ -76,6 +77,17 @@ const ScoutPack = (() => {
     }
     return out;
   }
+  // [places, tower spot]: the group stays in the middle if a prime tower fits beside it there, else it slides to an edge of the bed
+  const SLIDES = [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [1, 1], [1, 2], [2, 1], [2, 2]];          // per axis: 0 stay, 1 to the low edge, 2 to the high edge
+  function withTower(N, at, reach) {
+    const rects = [...at].map(([i, [x, y]]) => [x - reach(i, 0), y - reach(i, 1), x + reach(i, 0), y + reach(i, 1)]);
+    const by = [0, 1].map((c) => { const lo = Math.min(...rects.map((q) => q[c])), hi = Math.max(...rects.map((q) => q[c + 2])); return hi - lo <= N.BED - 2 * N.EDGE ? [0, N.EDGE - lo, N.BED - N.EDGE - hi] : [0, 0, 0]; });
+    for (const [sx, sy] of SLIDES) {
+      const dx = by[0][sx], dy = by[1][sy], spot = towerSpot(N, rects.map(([a, b, c, d]) => [a + dx, b + dy, c + dx, d + dy]));
+      if (spot) return [new Map([...at].map(([i, [x, y]]) => [i, [x + dx, y + dy]])), spot];
+    }
+    return [at, null];
+  }
   // The plates of one spool: [places, tower spot or null]. A plate that changes colour needs room for a prime tower: where one is too full
   // (body, chassis and roof all black), the objects with coloured lights get plates without the others, then one each.
   function platesOf(N, idx, its, box) {
@@ -84,7 +96,7 @@ const ScoutPack = (() => {
     for (const groups of [[idx], [colours, rest], [...colours.map((i) => [i]), rest]]) {
       const out = groups.filter((g) => g.length).flatMap((g) => place(N, g, its, box)).map((at) => {
         const multi = [...at.keys()].some((i) => colours.includes(i));
-        return [at, multi ? towerSpot(N, [...at].map(([i, [x, y]]) => [x - reach(i, 0), y - reach(i, 1), x + reach(i, 0), y + reach(i, 1)])) : null, multi];
+        return [...(multi ? withTower(N, at, reach) : [at, null]), multi];
       });
       if (out.every(([, spot, multi]) => spot || !multi)) return out;
     }
@@ -101,7 +113,7 @@ const ScoutPack = (() => {
       const idx = its.map((_, i) => i).filter((i) => ownKey(its[i]) === slots[s]);
       for (const [where, spot] of platesOf(N, idx, its, box)) {
         for (const [i, p] of where) at[i] = [plates.length, ...p];
-        plates.push({ slot: s, items: [...where.keys()], tower: spot || [165, 200] });
+        plates.push({ slot: s, items: [...where.keys()], tower: spot || [N.BED - 91, N.BED - 56] });
       }
     }
     const count = {};
@@ -125,6 +137,14 @@ const ScoutPack = (() => {
   }
   const IDENT = '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n';
   const stat = (n) => `      <mesh_stat face_count="${n}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n`;
+
+  // the settings for a print bed size (kit option "plate"): the bed's numbers, and its printer's settings over the kit's own
+  function forBed(P, size) {
+    const { printer: m, ...num } = P.beds[size]; P = { ...P, numbers: { ...P.numbers, ...num } }; if (!m) return P;
+    const s = { ...P.settings, ...m.set, different_settings_to_system: [...P.settings.different_settings_to_system.slice(0, -1), ""] };
+    for (const k of m.drop) delete s[k];
+    return { ...P, settings: s };
+  }
 
   function settings(P, pl) {
     const ps = structuredClone(P.settings), mats = pl.slots.map((k) => k.split("|")[1]), n = mats.length, nv = ps.filament_extruder_variant.length;
@@ -211,6 +231,6 @@ const ScoutPack = (() => {
     return { v, f };
   }
   const meshPaths = (its) => [...new Set(its.flatMap((it) => [it.mesh, ...inserts(it).map(([m]) => m.mesh)]))];
-  return { items, plan, build, mesh, meshPaths, settings };
+  return { items, plan, build, mesh, meshPaths, settings, forBed };
 })();
 if (typeof module !== "undefined") module.exports = ScoutPack;
