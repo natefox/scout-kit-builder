@@ -144,7 +144,7 @@ const ScoutPack = (() => {
   // the settings for a print bed size (kit option "plate"): the bed's numbers, and its printer's settings over the kit's own
   function forBed(P, size) {
     const { printer: m, filaments = P.filaments, ...num } = P.beds[size]; P = { ...P, filaments, numbers: { ...P.numbers, ...num } }; if (!m) return P;
-    const s = { ...P.settings, ...m.set, different_settings_to_system: [...P.settings.different_settings_to_system.slice(0, -1), ""] };
+    const s = { ...P.settings, ...m.set };
     for (const k of m.drop) delete s[k];
     return { ...P, settings: s };
   }
@@ -210,7 +210,8 @@ const ScoutPack = (() => {
   // PrusaSlicer also reads Metadata/Slic3r_PE_model.config: which triangles are which light, and settings per object. The others ignore it.
   // (without the Version3mf tag it reads that too, but puts the lights at the corner of the bed and the part in its place)
   const PRUSA = { layer_height: "layer_height", wall_loops: "perimeters", top_shell_layers: "top_solid_layers", bottom_shell_layers: "bottom_solid_layers", sparse_infill_density: "fill_density", sparse_infill_pattern: "fill_pattern",
-    brim_type: "brim_type", brim_width: "brim_width", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter" };
+    outer_wall_speed: "external_perimeter_speed", inner_wall_speed: "perimeter_speed", sparse_infill_speed: "infill_speed", internal_solid_infill_speed: "solid_infill_speed",
+    brim_type: "brim_type", brim_width: "brim_width", brim_object_gap: "brim_separation", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter" };
   const solid = (it) => ownSettings({}, it).sparse_infill_density === "100%";
   const plateFile = (pl, k) => `plate_${String(k + 1).padStart(2, "0")}_${clean(pl.plates[k].name).replace(/[^A-Za-z0-9]+/g, "_")}.3mf`;
   async function plainPlate(P, its, meshes, pl, k) {
