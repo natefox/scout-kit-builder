@@ -179,6 +179,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
 .wnav { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: space-between; gap: 10px; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line); }
 .wnav .btn, .one .btn { font-size: 14px; padding: 9px 16px; }
 .wnav #wnext { margin-left: auto; }
+.app:has(#loading:not([hidden])) .panel > * { visibility: hidden; }      /* nothing half filled while the parts load */
 .pick + .pick { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .pick h3 { margin: 0 0 8px; font: 600 17px var(--f-display); letter-spacing: 0.02em; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .pick h3 span { font: 13px var(--f-body); letter-spacing: 0; color: var(--muted); text-align: right; }
