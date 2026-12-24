@@ -8,8 +8,6 @@ for the others.
 
 Everything runs in your browser. Nothing is uploaded.
 
-**Status: early.** The parts fit together on screen and the plates slice, but nobody has printed and built a whole kit yet.
-
 ## Printing a kit
 
 1. Choose the print bed size on the page:
