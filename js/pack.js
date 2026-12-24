@@ -1,0 +1,216 @@
+/* Packs a kit into a 3mf, in the browser: the same plates, slots and settings as tools/make_3mf.py of the CAD project.
+   P = data/print.json (parts, settings, numbers), kit = the page's kit config. No dependencies.
+     ScoutPack.items(P, kit, vehicle)            what gets printed: one entry per copy, with colour, plastic and moulded-in lights
+     ScoutPack.plan(P, items, spools)            slots and plates; spools = the kit's "filaments", for their names
+     ScoutPack.build(P, items, meshes, plan)     -> Uint8Array of the 3mf
+   meshes: { path: {v: Float32Array xyz, f: Uint32Array corners} } in print pose; ScoutPack.mesh(bytes) decodes a file of print/. */
+const ScoutPack = (() => {
+  "use strict";
+  const clean = (s) => s.replace(/[<>:;/\\|?*"&]/g, "-");
+  const title = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  const uuid = () => crypto.randomUUID();
+
+  // ---------- which parts, in which colour and plastic (make_3mf.apply_kit + select) ----------
+  function items(P, kit, vehicle) {
+    const opt = { ...P.options };
+    for (const [k, o] of Object.entries(kit.options || {})) if (k in opt) opt[k] = typeof o === "string" ? o : o.choice;
+    const colours = kit.colours || {}, partColours = kit.part_colours || {}, partMats = kit.part_materials || {};
+    const chosen = (q) => Object.entries({ ...(q.option ? { [q.option]: q.variant } : {}), ...q.needs }).every(([k, v]) => opt[k] === v);
+    const colour = (q) => (partColours[q.id] || colours[q.filament] || P.filament[q.filament]).toLowerCase();
+    const material = (q) => { const m = partMats[q.id] || kit.material; return q.materials.includes(m) ? m : q.material; };
+    const how = (q) => (q.mold && opt.lights !== "separate" ? opt.lights : "");
+    const V = P.vehicles[vehicle], byId = Object.fromEntries(V.parts.map((q) => [q.id, q])), out = [];
+    for (const d of V.files) {
+      const use = V.parts.filter((q) => q.stl === d.stl && chosen(q) && !how(q));
+      if (!use.length) continue;
+      const molds = (d.molds || []).map((m) => ({ ...m, colour: colour(byId[m.id]), use: chosen(byId[m.id]) ? how(byId[m.id]) : "" })).filter((m) => m.use);
+      for (let i = 0; i < use.length; i++) out.push({ ...d, colour: colour(use[0]), material: material(use[0]), molds });
+    }
+    return out;
+  }
+
+  // ---------- slots ----------
+  const key = (colour, material) => colour + "|" + material;
+  const ownKey = (it) => key(it.colour, it.material);
+  // the moulded-in lights an object is really printed with: [mold, slot]
+  const inserts = (it) => it.molds.filter((m) => m.use === "ams" || m.paint).map((m) => [m, m.use === "ams" ? key(m.colour, it.material) : ownKey(it)]);
+  function slotName(P, names, k, role) {
+    const mat = k.split("|")[1];
+    if (names[k]) { const own = clean(names[k].replace(/[^ -~]/g, "-")); return own.toLowerCase().includes(mat.toLowerCase()) ? own : `${own} ${mat}`; }
+    return `${P.colour_names[role] || title(role)} ${mat}`;
+  }
+
+  // ---------- plates ----------
+  const bounds = ([lo, hi]) => ({ lo, hi, size: hi.map((h, c) => h - lo[c]) });
+  const brim = (it) => ((it.process.brim_type || "no_brim") !== "no_brim" ? +(it.process.brim_width || 0) : 0);
+  // shelves, tallest first, only as wide as a square cluster needs
+  function layout(N, boxes) {
+    const { BED, EDGE, SPACING } = N, order = boxes.map((_, i) => i).sort((a, b) => boxes[b][1] - boxes[a][1]);
+    const rowmax = Math.min(BED - EDGE, EDGE + Math.max(Math.max(...boxes.map((b) => b[0])), 1.15 * Math.sqrt(boxes.reduce((s, [w, h]) => s + (w + SPACING) * (h + SPACING), 0))));
+    const pos = []; let plate = 0, x = EDGE, y = EDGE, rowh = 0;
+    for (const i of order) {
+      const [w, h] = boxes[i];
+      if (x + w > rowmax) { x = EDGE; y += rowh + SPACING; rowh = 0; }
+      if (y + h > BED - EDGE) { plate++; x = EDGE; y = EDGE; rowh = 0; }
+      pos[i] = [plate, x + w / 2, y + h / 2]; x += w + SPACING; rowh = Math.max(rowh, h);
+    }
+    return [pos, plate + 1];
+  }
+  // lower left corner of a free place for the prime tower, as near to the parts as it gets
+  function towerSpot(N, rects) {
+    const [w, h] = N.TOWER, sum = (f) => rects.reduce((s, q) => s + f(q), 0) / 2 / rects.length, cx = sum((q) => q[0] + q[2]), cy = sum((q) => q[1] + q[3]);
+    let best = null;
+    for (let x = N.EDGE + 5; x < Math.trunc(N.BED - N.EDGE - w); x += 3) for (let y = N.EDGE + 5; y < Math.trunc(N.BED - N.EDGE - h); y += 3)
+      if (rects.every(([a, b, c, d]) => x + w + 4 <= a || x - 4 >= c || y + h + 4 <= b || y - 4 >= d)) {
+        const q = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if (!best || q < best[0]) best = [q, x, y];
+      }
+    return best && best.slice(1);                    // null: no room
+  }
+  // pack these items -> one Map(item index -> [x, y]) per plate, each plate's group centred on the bed
+  function place(N, idx, its, box) {
+    const [pos, n] = layout(N, idx.map((i) => [box[i].size[0] + 2 * brim(its[i]), box[i].size[1] + 2 * brim(its[i])])), out = [];
+    for (let k = 0; k < n; k++) {
+      const on = idx.map((i, q) => [i, pos[q]]).filter(([, p]) => p[0] === k), e = (i, c) => box[i].size[c] / 2;
+      const mid = [0, 1].map((c) => (Math.min(...on.map(([i, p]) => p[c + 1] - e(i, c))) + Math.max(...on.map(([i, p]) => p[c + 1] + e(i, c)))) / 2);
+      out.push(new Map(on.map(([i, p]) => [i, [p[1] + (N.BED / 2 - mid[0]), p[2] + (N.BED / 2 - mid[1])]])));
+    }
+    return out;
+  }
+  // The plates of one spool: [places, tower spot or null]. A plate that changes colour needs room for a prime tower: where one is too full
+  // (body, chassis and roof all black), the objects with coloured lights get plates without the others, then one each.
+  function platesOf(N, idx, its, box) {
+    const colours = idx.filter((i) => inserts(its[i]).some(([, k]) => k !== ownKey(its[i]))), rest = idx.filter((i) => !colours.includes(i));
+    const reach = (i, c) => box[i].size[c] / 2 + brim(its[i]) + (its[i].supports ? N.SUPPORT_REACH : 0);
+    for (const groups of [[idx], [colours, rest], [...colours.map((i) => [i]), rest]]) {
+      const out = groups.filter((g) => g.length).flatMap((g) => place(N, g, its, box)).map((at) => {
+        const multi = [...at.keys()].some((i) => colours.includes(i));
+        return [at, multi ? towerSpot(N, [...at].map(([i, [x, y]]) => [x - reach(i, 0), y - reach(i, 1), x + reach(i, 0), y + reach(i, 1)])) : null, multi];
+      });
+      if (out.every(([, spot, multi]) => spot || !multi)) return out;
+    }
+    throw new Error("no room for a prime tower on a plate that changes colour");
+  }
+
+  function plan(P, its, spools = []) {
+    const N = P.numbers, slots = [], role = {}, names = Object.fromEntries(spools.filter((f) => f.name).map((f) => [key(f.colour.toLowerCase(), f.material), f.name]));
+    for (const it of its) { const k = ownKey(it); role[k] ??= it.filament; if (!slots.includes(k)) slots.push(k); }
+    const own = slots.length;                         // slots with plates of their own; the lights' colours may add more behind them
+    for (const it of its) for (const [m, k] of inserts(it)) { role[k] ??= m.filament; if (!slots.includes(k)) slots.push(k); }
+    const box = its.map((it) => bounds(it.box)), plates = [], at = [];
+    for (let s = 0; s < own; s++) {
+      const idx = its.map((_, i) => i).filter((i) => ownKey(its[i]) === slots[s]);
+      for (const [where, spot] of platesOf(N, idx, its, box)) {
+        for (const [i, p] of where) at[i] = [plates.length, ...p];
+        plates.push({ slot: s, items: [...where.keys()], tower: spot || [165, 200] });
+      }
+    }
+    const count = {};
+    for (const pl of plates) {
+      const base = slotName(P, names, slots[pl.slot], role[slots[pl.slot]]); count[base] = (count[base] || 0) + 1;
+      pl.used = [...new Set([pl.slot, ...pl.items.flatMap((i) => inserts(its[i]).map(([, k]) => slots.indexOf(k)))])].sort((a, b) => a - b);
+      pl.name = plates.filter((q) => q.slot === pl.slot).length === 1 ? base : `${base} ${count[base]}`;
+      const more = pl.used.filter((k) => k !== pl.slot);
+      if (more.length) pl.name += " + " + more.map((k) => (names[slots[k]] ? slotName(P, names, slots[k], "") : role[slots[k]])).join(" + ");
+    }
+    return { slots, role, names, plates, at, box, slotNames: slots.map((k) => slotName(P, names, k, role[k])) };
+  }
+
+  // ---------- the 3mf ----------
+  const HEAD = (ns) => `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${ns}>\n`;
+  function meshXml(ns, id, m, sh) {
+    const v = [], f = [];
+    for (let i = 0; i < m.v.length; i += 3) v.push(`<vertex x="${(m.v[i] + sh[0]).toFixed(5)}" y="${(m.v[i + 1] + sh[1]).toFixed(5)}" z="${(m.v[i + 2] + sh[2]).toFixed(5)}"/>`);
+    for (let i = 0; i < m.f.length; i += 3) f.push(`<triangle v1="${m.f[i]}" v2="${m.f[i + 1]}" v3="${m.f[i + 2]}"/>`);
+    return `${HEAD(ns)} <resources>\n  <object id="${id}" p:UUID="${uuid()}" type="model"><mesh><vertices>${v.join("")}</vertices><triangles>${f.join("")}</triangles></mesh></object>\n </resources>\n <build/>\n</model>`;
+  }
+  const IDENT = '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n';
+  const stat = (n) => `      <mesh_stat face_count="${n}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n`;
+
+  function settings(P, pl) {
+    const ps = structuredClone(P.settings), mats = pl.slots.map((k) => k.split("|")[1]), n = mats.length, nv = ps.filament_extruder_variant.length;
+    const ams = pl.plates.some((q) => q.used.length > 1);
+    if (ams) Object.assign(ps, { enable_prime_tower: "1", flush_into_infill: "1", flush_into_support: "1", wipe_tower_x: pl.plates.map((q) => String(q.tower[0] + 5)), wipe_tower_y: pl.plates.map((q) => String(q.tower[1] + 5)) });
+    for (const k of Object.keys(P.filaments[mats[0]])) ps[k] = mats.flatMap((m) => P.filaments[m][k]);
+    const cols = pl.slots.map((k) => k.split("|")[0]), rep = (x, k) => Array(k).fill(x);
+    ps.filament_self_index = mats.flatMap((_, i) => rep(String(i + 1), nv));
+    ps.filament_colour = cols; ps.filament_multi_colour = cols; ps.filament_colour_type = rep("2", n); ps.filament_map = rep("1", n); ps.filament_nozzle_map = rep("0", n);
+    ps.flush_volumes_matrix = cols.flatMap((_, i) => cols.map((__, j) => (i === j ? "0" : "280"))); ps.flush_volumes_vector = rep("140", 2 * n);
+    const d = P.settings.different_settings_to_system;            // [process, one per slot, printer]
+    const own = new Set([...d[0].split(";").filter(Boolean), ...P.changed.process, ...(ams ? ["enable_prime_tower", "flush_into_infill"] : [])]);
+    ps.different_settings_to_system = [[...own].sort().join(";"), ...mats.map((m) => P.changed.filament[m]), d[d.length - 1]];
+    return ps;
+  }
+
+  async function build(P, its, meshes, pl, progress = () => {}) {
+    const N = P.numbers, ns = P.ns, ncols = Math.max(1, Math.ceil(Math.sqrt(pl.plates.length))), zip = new Zip();
+    const files = [], build_ = [], objs = [];
+    for (let i = 0; i < its.length; i++) {
+      const it = its[i], m = meshes[it.mesh], b = pl.box[i], sh = [-(b.lo[0] + b.hi[0]) / 2, -(b.lo[1] + b.hi[1]) / 2, -b.lo[2]], mid = 2 * i + 1, oid = 2 * i + 2;
+      const [plate, cx, cy] = pl.at[i], ox = (plate % ncols) * N.PLATE_PITCH, oy = -Math.floor(plate / ncols) * N.PLATE_PITCH, nf = m.f.length / 3;
+      files.push([mid, oid]); await zip.add(`3D/Objects/object_${mid}.model`, meshXml(ns, mid, m, sh));
+      const extra = [];                              // moulded-in lights: more solid pieces of the same object
+      for (const [k, [mo, slot]] of inserts(it).entries()) {
+        const q = meshes[mo.mesh], eid = 200000 + 100 * i + k;
+        files.push([eid, oid]); await zip.add(`3D/Objects/object_${eid}.model`, meshXml(ns, eid, q, sh));
+        extra.push(`    <part id="${eid}" subtype="normal_part">\n      <metadata key="name" value="${clean(mo.label)}"/>\n${IDENT}      <metadata key="extruder" value="${pl.slots.indexOf(slot) + 1}"/>\n${stat(q.f.length / 3)}    </part>\n`);
+      }
+      build_.push(`  <item objectid="${oid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 ${(ox + cx).toFixed(4)} ${(oy + cy).toFixed(4)} 0" printable="1"/>`);
+      const label = (it.label || it.stl).replace(/"/g, "'").replace(/&/g, "and").replace(/[<>:;/\\|?*]/g, "-");
+      objs.push(`  <object id="${oid}">\n    <metadata key="name" value="${it.stl}"/>\n    <metadata key="extruder" value="${pl.slots.indexOf(ownKey(it)) + 1}"/>\n    <metadata face_count="${nf}"/>\n`
+        + (it.supports ? '    <metadata key="enable_support" value="1"/>\n    <metadata key="support_type" value="tree(auto)"/>\n' : "")
+        + Object.entries(it.process).map(([k, v]) => `    <metadata key="${k}" value="${v}"/>\n`).join("")
+        + `    <part id="${mid}" subtype="normal_part">\n      <metadata key="name" value="${label}"/>\n${IDENT}${stat(nf)}    </part>\n${extra.join("")}  </object>`);
+      progress((i + 1) / its.length);
+    }
+    const comps = new Map();
+    for (const [id, oid] of files) comps.set(oid, [...(comps.get(oid) || []), `<component p:path="/3D/Objects/object_${id}.model" objectid="${id}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`]);
+    const res = [...comps].map(([oid, c]) => `  <object id="${oid}" p:UUID="${uuid()}" type="model"><components>${c.join("")}</components></object>\n`).join("");
+    await zip.add("3D/3dmodel.model", `${HEAD(ns)} <metadata name="Application">${P.application}</metadata>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n${res} </resources>\n <build p:UUID="${uuid()}">\n${build_.join("\n")}\n </build>\n</model>`);
+    await zip.add("3D/_rels/3dmodel.model.rels", '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+      + files.map(([id], k) => ` <Relationship Target="/3D/Objects/object_${id}.model" Id="rel-${k + 1}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n`).join("") + "</Relationships>");
+    const plates = pl.plates.map((q, k) => `  <plate>\n    <metadata key="plater_id" value="${k + 1}"/>\n    <metadata key="plater_name" value="${q.name}"/>\n    <metadata key="locked" value="false"/>\n`
+      + q.items.map((i) => `    <model_instance>\n      <metadata key="object_id" value="${2 * i + 2}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${100 + i}"/>\n    </model_instance>\n`).join("") + "  </plate>\n").join("");
+    await zip.add("Metadata/model_settings.config", `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${objs.join("\n")}\n${plates}  <assemble>\n  </assemble>\n</config>`);
+    await zip.add("Metadata/project_settings.config", JSON.stringify(settings(P, pl), null, 4));
+    for (const [n, t] of Object.entries(P.files)) await zip.add(n, t);
+    return zip.done();
+  }
+
+  // ---------- zip (deflate by the browser) ----------
+  const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const pipe = async (b, t) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(t)).arrayBuffer());
+  class Zip {
+    constructor() { this.out = []; this.dir = []; this.at = 0; }
+    push(b) { this.out.push(b); this.at += b.length; }
+    async add(name, text) {
+      const raw = new TextEncoder().encode(text), z = await pipe(raw, new CompressionStream("deflate-raw")), nm = new TextEncoder().encode(name);
+      const h = new DataView(new ArrayBuffer(26));    // the fields the local and the central header share
+      [[0, 20], [2, 0], [4, 8], [6, 0], [8, 0x21], [22, nm.length], [24, 0]].forEach(([o, v]) => h.setUint16(o, v, true));     // date: 1980-01-01
+      h.setUint32(10, crc32(raw), true); h.setUint32(14, z.length, true); h.setUint32(18, raw.length, true);
+      const mid = new Uint8Array(h.buffer), c = new Uint8Array(46), d = new DataView(c.buffer);
+      d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); c.set(mid, 6); d.setUint32(42, this.at, true);
+      this.dir.push(c, nm); this.push(Uint8Array.of(0x50, 0x4b, 3, 4)); this.push(mid); this.push(nm); this.push(z);
+    }
+    done() {
+      const start = this.at, n = this.dir.length / 2; this.dir.forEach((b) => this.push(b));
+      const e = new Uint8Array(22), d = new DataView(e.buffer);
+      d.setUint32(0, 0x06054b50, true); d.setUint16(8, n, true); d.setUint16(10, n, true); d.setUint32(12, this.at - start, true); d.setUint32(16, start, true); this.push(e);
+      const all = new Uint8Array(this.at); let o = 0; for (const b of this.out) { all.set(b, o); o += b.length; }
+      return all;
+    }
+  }
+
+  // ---------- print/*.mesh: gzip of [nv, nf] + 4 byte planes of the float32 corners + 4 byte planes of the zigzag-delta triangle indices ----------
+  async function mesh(bytes) {
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await pipe(bytes, new DecompressionStream("gzip"));
+    const h = new DataView(bytes.buffer, bytes.byteOffset), nv = h.getUint32(0, true) * 3, nf = h.getUint32(4, true) * 3, B = bytes.subarray(8), raw = new Uint8Array(nv * 4), f = new Uint32Array(nf);
+    for (let p = 0; p < 4; p++) for (let i = 0; i < nv; i++) raw[4 * i + p] = B[p * nv + i];
+    const v = new Float32Array(raw.buffer), F = B.subarray(4 * nv);
+    for (let i = 0, prev = 0; i < nf; i++) { const z = (F[i] | (F[nf + i] << 8) | (F[2 * nf + i] << 16) | (F[3 * nf + i] << 24)) >>> 0; prev += (z >>> 1) ^ -(z & 1); f[i] = prev; }
+    return { v, f };
+  }
+  const meshPaths = (its) => [...new Set(its.flatMap((it) => [it.mesh, ...inserts(it).map(([m]) => m.mesh)]))];
+  return { items, plan, build, mesh, meshPaths, settings };
+})();
+if (typeof module !== "undefined") module.exports = ScoutPack;
