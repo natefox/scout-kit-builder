@@ -148,6 +148,10 @@ const ScoutPack = (() => {
     return { ...P, settings: s };
   }
 
+  // mm3 purged when the colour changes from a to b: the same rule as flush() in tools/make_3mf.py
+  const lum = (c) => 2126 * parseInt(c.slice(1, 3), 16) + 7152 * parseInt(c.slice(3, 5), 16) + 722 * parseInt(c.slice(5, 7), 16);
+  const flush = (a, b) => 280 + 10 * Math.floor(Math.max(0, lum(b) - lum(a)) * 30 / 2550000);
+
   function settings(P, pl) {
     const ps = structuredClone(P.settings), mats = pl.slots.map((k) => k.split("|")[1]), n = mats.length, nv = ps.filament_extruder_variant.length;
     const ams = pl.plates.some((q) => q.used.length > 1);
@@ -156,7 +160,7 @@ const ScoutPack = (() => {
     const cols = pl.slots.map((k) => k.split("|")[0]), rep = (x, k) => Array(k).fill(x);
     ps.filament_self_index = mats.flatMap((_, i) => rep(String(i + 1), nv));
     ps.filament_colour = cols; ps.filament_multi_colour = cols; ps.filament_colour_type = rep("2", n); ps.filament_map = rep("1", n); ps.filament_nozzle_map = rep("0", n);
-    ps.flush_volumes_matrix = cols.flatMap((_, i) => cols.map((__, j) => (i === j ? "0" : "280"))); ps.flush_volumes_vector = rep("140", 2 * n);
+    ps.flush_volumes_matrix = cols.flatMap((a, i) => cols.map((b, j) => (i === j ? "0" : String(flush(a, b))))); ps.flush_multiplier = ["1"]; ps.flush_volumes_vector = rep("140", 2 * n);
     const d = P.settings.different_settings_to_system;            // [process, one per slot, printer]
     const own = new Set([...d[0].split(";").filter(Boolean), ...P.changed.process, ...(ams ? ["enable_prime_tower", "flush_into_infill"] : [])]);
     ps.different_settings_to_system = [[...own].sort().join(";"), ...mats.map((m) => P.changed.filament[m]), d[d.length - 1]];
