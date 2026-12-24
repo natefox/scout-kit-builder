@@ -67,9 +67,11 @@ const ScoutPack = (() => {
       }
     return best && best.slice(1);                    // null: no room
   }
+  // the box the layout packs: the object, its brim, and what its supports need beyond the usual SPACING (never wider than the bed)
+  const room = (N, it, b) => [0, 1].map((c) => { const own = b.size[c] + 2 * brim(it), pad = it.supports ? Math.max(0, N.SUPPORT_REACH[c] - N.SPACING / 2) : 0; return Math.max(own, Math.min(own + 2 * pad, N.BED - 2 * N.EDGE)); });
   // pack these items -> one Map(item index -> [x, y]) per plate, each plate's group centred on the bed
   function place(N, idx, its, box) {
-    const [pos, n] = layout(N, idx.map((i) => [box[i].size[0] + 2 * brim(its[i]), box[i].size[1] + 2 * brim(its[i])])), out = [];
+    const [pos, n] = layout(N, idx.map((i) => room(N, its[i], box[i]))), out = [];
     for (let k = 0; k < n; k++) {
       const on = idx.map((i, q) => [i, pos[q]]).filter(([, p]) => p[0] === k), e = (i, c) => box[i].size[c] / 2 + brim(its[i]);
       const mid = [0, 1].map((c) => (Math.min(...on.map(([i, p]) => p[c + 1] - e(i, c))) + Math.max(...on.map(([i, p]) => p[c + 1] + e(i, c)))) / 2);
@@ -92,7 +94,7 @@ const ScoutPack = (() => {
   // (body, chassis and roof all black), the objects with coloured lights get plates without the others, then one each.
   function platesOf(N, idx, its, box) {
     const colours = idx.filter((i) => inserts(its[i]).some(([, k]) => k !== ownKey(its[i]))), rest = idx.filter((i) => !colours.includes(i));
-    const reach = (i, c) => box[i].size[c] / 2 + brim(its[i]) + (its[i].supports ? N.SUPPORT_REACH : 0);
+    const reach = (i, c) => box[i].size[c] / 2 + brim(its[i]) + (its[i].supports ? N.SUPPORT_REACH[c] : 0);
     for (const groups of [[idx], [colours, rest], [...colours.map((i) => [i]), rest]]) {
       const out = groups.filter((g) => g.length).flatMap((g) => place(N, g, its, box)).map((at) => {
         const multi = [...at.keys()].some((i) => colours.includes(i));
