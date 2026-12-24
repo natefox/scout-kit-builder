@@ -264,8 +264,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
     <div class="pane" id="pane3">
       <section class="sec"><h2>Print bed</h2><div class="seg" id="prSeg" role="group" aria-label="Print bed size"><button data-bed="large">Large, 250 x 250</button><button data-bed="small">Small, 180 x 180</button></div>
         <p class="foot" id="bedNote" style="margin:8px 0 0"></p></section>
-      <section class="sec" id="getSec" aria-live="polite"><h2>Your kit</h2><div id="get"></div><p class="foot" id="getMsg" hidden></p>
-        <p class="note">Early version: the parts fit together on screen, but nobody has printed and built a whole kit yet.</p></section>
+      <section class="sec" id="getSec" aria-live="polite"><h2>Your kit</h2><div id="get"></div><p class="foot" id="getMsg" hidden></p></section>
     </div>
     <div class="wnav" id="wnav"><button class="btn" id="wback">Back</button><button class="btn primary" id="wnext">Next</button></div>
     
@@ -541,7 +540,7 @@ const INLINE_BIN = "";
 
   // ---------- parts ----------
   const ROLE_NAME = { paint: "Body paint", black: "Black", grey: "Grey", silver: "Silver", clear: "Clear (glass, lenses)", white: "White", red: "Red", amber: "Amber", tpu: "Tire black",
-                      rim: "Wheel rims", roof: "Roof", interior: "Seats + console" };
+                      rim: "Wheels", roof: "Roof", interior: "Seats + console" };
   // one-click choices next to a colour role; "paint" = whatever the body is
   const OPT_NAME = { tyres: "Tires" };
   const QUICK = { rim: [["Black", "#1f2124"], ["Grey", "#6b6e72"], ["Silver", "#b9bcc0"]], roof: [["Black", "#1f2124"], ["Grey", "#6b6e72"], ["Body color", "paint"]],
@@ -1171,7 +1170,7 @@ const INLINE_BIN = "";
     ["interior", "Seats", [BLACK, GRAY, WHITE, ["Tan", "#c3a27a"], ["Brown", "#5b3d2a"], RED, BLUE], [
       ["New Scout", [["Cognac", "#c4623a"], ["Saddle", "#a5673d"], ["Light gray", "#cfcfcc"]]],
       ["Classic Scout, 1980", [["Russet", "#744a40"], ["Sierra Tan", "#987b6c"], ["Tartan Blue", "#4276a6"]]]]],
-    ["rim", "Rims", [BLACK, ["Dark gray", "#45484c"], GRAY, SILVER, WHITE, ["Bronze", "#7a5c3a"], ["Gold", "#b8963e"]], []],
+    ["rim", "Wheels", [BLACK, ["Dark gray", "#45484c"], GRAY, SILVER, WHITE, ["Bronze", "#7a5c3a"], ["Gold", "#b8963e"]], []],
   ];
   const pickName = (r) => { const [, , base, sets] = PICKS.find((x) => x[0] === r), hit = [...base, ...sets.flatMap((x) => x[1])].find(([, h]) => h === wish(r)); return hit ? hit[0] : r === "roof" && wish(r) === wish("paint") ? "Same as the body" : "Custom " + wish(r); };
   function setPick(r, hex) { const same = wish("roof") === wish("paint"); C.colours[r] = hex.toLowerCase(); if (r === "paint" && same) C.colours.roof = C.colours.paint; }

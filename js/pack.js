@@ -61,7 +61,7 @@ const ScoutPack = (() => {
   function towerSpot(N, rects) {
     const [w, h] = N.TOWER, sum = (f) => rects.reduce((s, q) => s + f(q), 0) / 2 / rects.length, cx = sum((q) => q[0] + q[2]), cy = sum((q) => q[1] + q[3]);
     let best = null;
-    for (let x = N.EDGE + 5; x < Math.trunc(N.BED - N.EDGE - w); x += 3) for (let y = N.EDGE + 5; y < Math.trunc(N.BED - N.EDGE - h); y += 3)
+    for (let x = N.TOWER_AT[0]; x <= N.BED - N.TOWER_AT[1]; x += 3) for (let y = N.TOWER_AT[0]; y <= N.BED - N.TOWER_AT[1]; y += 3)
       if (rects.every(([a, b, c, d]) => x + w + 4 <= a || x - 4 >= c || y + h + 4 <= b || y - 4 >= d)) {
         const q = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if (!best || q < best[0]) best = [q, x, y];
       }
@@ -71,7 +71,7 @@ const ScoutPack = (() => {
   function place(N, idx, its, box) {
     const [pos, n] = layout(N, idx.map((i) => [box[i].size[0] + 2 * brim(its[i]), box[i].size[1] + 2 * brim(its[i])])), out = [];
     for (let k = 0; k < n; k++) {
-      const on = idx.map((i, q) => [i, pos[q]]).filter(([, p]) => p[0] === k), e = (i, c) => box[i].size[c] / 2;
+      const on = idx.map((i, q) => [i, pos[q]]).filter(([, p]) => p[0] === k), e = (i, c) => box[i].size[c] / 2 + brim(its[i]);
       const mid = [0, 1].map((c) => (Math.min(...on.map(([i, p]) => p[c + 1] - e(i, c))) + Math.max(...on.map(([i, p]) => p[c + 1] + e(i, c)))) / 2);
       out.push(new Map(on.map(([i, p]) => [i, [p[1] + (N.BED / 2 - mid[0]), p[2] + (N.BED / 2 - mid[1])]])));
     }
@@ -113,7 +113,7 @@ const ScoutPack = (() => {
       const idx = its.map((_, i) => i).filter((i) => ownKey(its[i]) === slots[s]);
       for (const [where, spot] of platesOf(N, idx, its, box)) {
         for (const [i, p] of where) at[i] = [plates.length, ...p];
-        plates.push({ slot: s, items: [...where.keys()], tower: spot || [N.BED - 91, N.BED - 56] });
+        plates.push({ slot: s, items: [...where.keys()], tower: spot || [N.BED - 91, N.BED - 60] });
       }
     }
     const count = {};
