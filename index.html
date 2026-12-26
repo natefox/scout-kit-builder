@@ -191,6 +191,10 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
 .dots label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 .dots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .pick .btn { margin-top: 9px; }
+.wdots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wdots button { display: grid; gap: 4px; justify-items: center; padding: 6px 2px 5px; border: 1px solid var(--line); border-radius: 9px; background: none; color: inherit; font: 12px/1.2 var(--f-body); cursor: pointer; }
+.wdots button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.wdots svg { width: 100%; max-width: 72px; height: auto; }
 .one { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .one + .one { margin-top: 10px; }
 .one b { font: 600 17px var(--f-display); letter-spacing: 0.02em; }
@@ -272,8 +276,7 @@ textarea.cfg { width: 100%; box-sizing: border-box; min-height: 120px; resize: v
     <div class="pane" id="pane1" style="gap:10px"><div id="picks" style="margin-bottom:6px"></div><p class="foot">The other parts keep the real truck's colors: black trim, tires and window frames, clear glass, white front lights and Scout badge, red tail lights, amber side markers, silver skid plates.</p><p class="foot">Paint colors are close matches taken from photos of the new trucks and Scout's 1980 color chart. Print with the nearest filament you have.</p></div>
     <div class="pane" id="pane2"></div>
     <div class="pane" id="pane3">
-      <section class="sec"><h2>Print bed</h2><div class="seg" id="prSeg" role="group" aria-label="Print bed size"><button data-bed="large">Large, 250 x 250</button><button data-bed="small">Small, 180 x 180</button></div>
-        <p class="foot" id="bedNote" style="margin:8px 0 0"></p></section>
+      <p class="foot" style="margin:0">Your printer needs a bed of 250 x 250 mm or bigger, like the Bambu A1, P1, P2S and X1 or a Prusa XL. The body and the chassis are too long for less.</p>
       <section class="sec"><h2>Slicer</h2><div class="seg" id="slSeg" role="group" aria-label="The slicer you use"><button data-app="bambu">Bambu Studio / Orca</button><button data-app="other">PrusaSlicer / Other</button></div>
         <p class="foot" id="appNote" style="margin:8px 0 0"></p></section>
       <section class="sec" id="getSec" aria-live="polite"><h2>Your kit</h2><div id="get"></div><p class="foot" id="getMsg" hidden></p></section>
@@ -625,7 +628,8 @@ const INLINE_BIN = "";
     };
   }
   // ---- "my filaments": every colour role prints with the nearest of the spools you own (or the one you picked for it)
-  const wish = (r) => (C.colours[r] || M.filament[r] || "#c8c8c8").toLowerCase();            // the colour the role would like to be
+  const wish = (r) => (C.colours[r] || (r === "tpu" && C.options.tyres === "rigid" ? C.colours.black || M.filament.black : M.filament[r]) || "#c8c8c8").toLowerCase();   // (rigid tires: the kit's black)
+             // the colour the role would like to be
   const labCache = new Map();
   function lab(hex) {
     if (labCache.has(hex)) return labCache.get(hex);
@@ -654,19 +658,19 @@ const INLINE_BIN = "";
   function paintHex() { return roleColor("paint"); }
   // a light printed in colour inside a big part has to be the same plastic as that part: PLA and PETG do not bond
   const hostMat = (p) => (how(p) === "ams" ? matOf(hostOf(p)) : "");
-  function partColor(p) {
+  function ownColor(p, mat = "") {
     if (C.part_colours[p.id]) return C.part_colours[p.id].toLowerCase();
-    if (how(p) === "paint") return wish(p.filament);                      // the pen's colour, whatever the spools are
-    const i = spoolOf(p.filament, hostMat(p)); return i < 0 ? wish(p.filament) : C.filaments[i].hex;
+    const i = spoolOf(p.filament, mat); return i < 0 ? wish(p.filament) : C.filaments[i].hex;
   }
+  const partColor = (p) => (how(p) === "paint" && !C.part_colours[p.id] ? wish(p.filament) : ownColor(p, hostMat(p)));       // the pen's colour, whatever the spools are
   const inKit = (p) => (!p.option || C.options[p.option] === p.variant) && Object.entries(p.needs || {}).every(([k, v]) => C.options[k] === v);
   function allowedMats(p) {
     if (MATS[p.material] && !MATS[p.material].rigid) return [p.material];          // flexible parts stay flexible
     const m = (p.materials || []).filter((x) => MATS[x] && MATS[x].rigid);
     return m.length ? m : [p.material];
   }
-  function matOf(p) {
-    if (how(p)) return matOf(hostOf(p));                      // moulded on: it is a piece of that print
+  const matOf = (p) => ownMat(how(p) ? hostOf(p) : p);        // moulded on: it is a piece of that print
+  function ownMat(p) {
     const ok = allowedMats(p), o = C.part_materials[p.id];
     if (o && ok.includes(o)) return o;
     const sp = spoolOf(p.filament); if (sp >= 0 && ok.includes(C.filaments[sp].mat)) return C.filaments[sp].mat;
@@ -691,17 +695,21 @@ const INLINE_BIN = "";
     return { roughness: 0.6, metalness: 0.05 };
   }
   // copies of this part's STL in the chosen kit (all its copies when the kit has none)
-  // the small lights and scripts can be a piece of a big print (kit option "lights"): "" = loose part, "ams" = in its own colour, "paint" = paint pen
-  const how = (p) => (p.mold && C.options.lights && C.options.lights !== "separate" ? C.options.lights : "");
-  const moldAt = (p) => (p.mold.half && C.options.plate === "small" ? p.mold.half : p.mold);      // small print beds: the half of the host it sits in
-  const hostOf = (p) => byKey[p.vehicle + "." + moldAt(p).host];
-  const moldsOf = (p) => P.filter((q) => q.mold && q.vehicle === p.vehicle && moldAt(q).host === p.id && inKit(q) && how(q));
+  // a part can print as a piece of a bigger one, the same rule as moulded() in build.py: "" = loose part, "ams" = in its own colour, "paint" = for the
+  // paint pen, "same" = they have one colour and plastic anyway (rigid tires and wheels)
+  const how = (p) => { if (!p.mold) return ""; const w = p.mold.when, L = C.options.lights || "separate";
+    if (w === "same") return C.options.wheels === "one" && matches(p) ? "same" : "";
+    return L === "separate" || (w === "ams" && L !== "ams") ? "" : L; };
+  const matches = (p) => P.every((q) => !(q.mold && q.stl === p.stl && q.vehicle === p.vehicle && inKit(q)) || (ownColor(q) === ownColor(hostOf(q)) && ownMat(q) === ownMat(hostOf(q))));
+  const hostOf = (p) => byKey[p.vehicle + "." + p.mold.host];
+  const moldsOf = (p) => P.filter((q) => q.mold && q.vehicle === p.vehicle && q.mold.host === p.id && inKit(q) && how(q));
   const printed = (p) => inKit(p) && !how(p);                 // has a place of its own on a plate
   function applyHow() {      // a moulded light sits in its host: same shape as printed, comes in with it
     for (const p of P) {
       if (!p.mold) continue;
       p.own ||= { step: p.step, seq: p.seq, explode: p.explode, way: p.way, g: p.g, xf: p.xf };
-      const h = how(p) ? hostOf(p) : null, o = h || p.own, g = h ? moldAt(p).g : p.own.g;
+      const h = how(p) ? hostOf(p) : null, o = h || p.own, g = h ? p.mold.g : p.own.g;
+      if (p.mold.fill) { if (!p.back) p.inner.add(p.back = new THREE.Mesh(geom(p.mold.fill.g), hostOf(p).mat)); p.back.visible = !!h; }       // the black behind a coloured skin
       p.step = o.step; p.seq = o.seq; p.explode = o.explode; p.way = o.way;
       if (p.shown === g) continue;
       p.shown = g; p.mesh.geometry = p.cap.geometry = geom(g); p.lineGeo = g;
@@ -921,7 +929,7 @@ const INLINE_BIN = "";
     m.position.set(x, y, 0); m.userData.part = p; parent.add(m); printMeshes.push(m);
     for (const q of moldsOf(p)) {            // its moulded-in lights: in colour from the AMS, or plain (to be painted)
       if (how(q) === "paint" && !q.mold.paint) continue;
-      const e = new THREE.Mesh(geom(moldAt(q).g), new THREE.MeshStandardMaterial({ color: how(q) === "ams" ? partColor(q) : partColor(p), roughness: 0.6, metalness: 0.05, clippingPlanes: clips(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      const e = new THREE.Mesh(geom(q.mold.g), new THREE.MeshStandardMaterial({ color: how(q) === "ams" ? partColor(q) : partColor(p), roughness: 0.6, metalness: 0.05, clippingPlanes: clips(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
       e.position.set(x, y, 0); parent.add(e);
     }
     if (S.edges) {
@@ -931,16 +939,21 @@ const INLINE_BIN = "";
     }
     return m;
   }
+  function sizeOf(p) {                       // on the plate, with everything that prints on it: a tire is wider than the wheel that carries it
+    const s = printGeo(p).size.clone();
+    for (const q of moldsOf(p)) { const g = geom(q.mold.g); if (!g.boundingBox) g.computeBoundingBox(); s.max(g.boundingBox.getSize(new THREE.Vector3())); }
+    return s;
+  }
   function buildPrint() {
     clearPrint();
     bedMat.color.set(css("--bed"));
     let selP = S.sel && byKey[S.sel];
     if (selP && how(selP)) selP = hostOf(selP);
-    BED = C.options.plate === "small" ? [180, 180, 180] : [250, 250, 250] || M.bed;
+    BED = [250, 250, 250] || M.bed;
     const GAP = 5, PITCH = BED[0] + 60;
     let info = "";
     if (selP && !S.plates) {
-      const r = printGeo(selP), sz = r.size;
+      const sz = sizeOf(selP);
       const over = sz.x > BED[0] || sz.y > BED[1];
       const bed = makeBed(`${selP.stl}.stl` + (qtyOf(selP) > 1 ? `  ×${qtyOf(selP)}` : ""), `${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm · ${nameMat(colourName(partColor(selP), matOf(selP)), matOf(selP))}${selP.supports ? " · supports" : ""}`, over);
       printRoot.add(bed); addPrintMesh(selP, 0, 0, bed);
@@ -950,7 +963,7 @@ const INLINE_BIN = "";
       for (const v of shownVehs()) {
         // one entry per printed copy; packed by the colour + material actually chosen (one printer load each)
                 const { pd, its, plan } = packed(v), half = pd.numbers.BED / 2, of = (stl) => P.find((p) => p.vehicle === v && p.stl === stl && printed(p));      // the very plates of the 3mf
-        const plates = plan.plates.map((q) => ({ fil: plan.slots[q.slot], items: q.items.map((n) => { const p = of(its[n].stl); return { p, s: printGeo(p).size, cx: plan.at[n][1] - half, cy: plan.at[n][2] - half }; }) }));
+        const plates = plan.plates.map((q) => ({ fil: plan.slots[q.slot], items: q.items.map((n) => { const p = of(its[n].stl); return { p, s: sizeOf(p), cx: plan.at[n][1] - half, cy: plan.at[n][2] - half }; }) }));
         const cols = Math.max(1, Math.ceil(Math.sqrt(plates.length * 1.5)));
         let rowsUsed = 0;
         plates.forEach((pl, i) => {
@@ -1176,10 +1189,26 @@ const INLINE_BIN = "";
   
   // ---------- kit config: options, colour roles, materials, import/export ----------
   function configChanged(rebuild = true) { saveConfig(); applyHow(); update(rebuild); }
+  
+  // questions a builder can answer without knowing the parts; the ones that change nothing for this kit stay away
+  const segOf = (k, list) => `<div class="seg wrap" role="group" aria-label="${esc(list.label)}">${list.of.map(([v, t, on]) => `<button data-opt="${k}" data-variant="${v}" aria-pressed="${on ?? C.options[k] === v}">${t}</button>`).join("")}</div>`;
+  function askLights() {
+    const L = C.options.lights, ams = L === "ams";
+    return `<div class="opt"><span class="olbl">Can your printer change filament by itself?</span>${segOf("lights", { label: "Can your printer change filament by itself?", of: [["ams", "Yes, it has an AMS or similar"], ["paint", "No", !ams]] })}
+      <span class="odesc">${ams ? "Then the white front lights, the red tail lights, the small lights and the logos print right into the bigger parts. Nothing to paint, and the fewest pieces to put together." : "Then every plate prints in one color, and you choose how the small lights and logos are made:"}</span>
+      ${ams ? "" : segOf("lights", { label: "Small lights and logos", of: [["paint", "Paint pen"], ["separate", "Loose parts"]] }) + `<span class="odesc">${L === "paint" ? "They are molded into the bigger parts. Color them with a paint pen." : "Each one prints in its own color and is pressed in. Some are tiny."}</span>`}</div>`;
+  }
+  function askWheels() {
+    const t = P.find((p) => p.mold && p.mold.when === "same" && inKit(p) && shownVehs().includes(p.vehicle)); if (!t) return "";
+    if (!matches(t)) return `<span class="odesc">Your wheels have another color, so tires and wheels print separately and snap together. Black wheels would print in one piece with their tires.</span>`;
+    return segOf("wheels", { label: "Tires and wheels", of: [["one", "Wheel and tire in one piece"], ["two", "Separate"]] })
+      + `<span class="odesc">${C.options.wheels === "one" ? "Your wheels are black like the tires, so each one prints in one piece with its tire: nothing to snap together." : "Tires and wheels print separately and snap together."}</span>`;
+  }
+  
   function renderConfig() {
-    $("opts").innerHTML = Object.entries(OPTIONS).filter(([k]) => k !== "plate" && (k !== "spare" || S.vehicle !== "terra")).map(([k, o]) => `<div class="opt"><span class="olbl">${esc((OPT_NAME[k] || k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>
-      <div class="seg wrap" role="group" aria-label="${esc(k)}">${Object.keys(o.variants).map((v) => `<button data-opt="${esc(k)}" data-variant="${esc(v)}" aria-pressed="${C.options[k] === v}">${v === "ams" ? "multi-color" : v === "paint" ? "paint pen" : esc(v)}</button>`).join("")}</div>
-      <span class="odesc">${esc(o.variants[C.options[k]] || "")}${k === "lights" || P.some((p) => p.option === k) ? "" : " · no parts built for this option yet"}</span></div>`).join("") || `<p class="foot">No kit options yet.</p>`;
+    $("opts").innerHTML = askLights() + Object.entries(OPTIONS).filter(([k]) => !["lights", "wheels", "wheel_design"].includes(k) && (k !== "spare" || S.vehicle !== "terra")).map(([k, o]) => `<div class="opt"><span class="olbl">${esc((OPT_NAME[k] || k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>
+      <div class="seg wrap" role="group" aria-label="${esc(k)}">${Object.keys(o.variants).map((v) => `<button data-opt="${esc(k)}" data-variant="${esc(v)}" aria-pressed="${C.options[k] === v}">${esc(v)}</button>`).join("")}</div>
+      <span class="odesc">${esc(o.variants[C.options[k]] || "")}${k === "lights" || P.some((p) => p.option === k) ? "" : " · no parts built for this option yet"}</span>${k === "tyres" ? askWheels() : ""}</div>`).join("") || `<p class="foot">No kit options yet.</p>`;
     $("matSeg").innerHTML = RIGID.map((m) => `<button data-mat="${m}" aria-pressed="${C.material === m}">${m}</button>`).join("");
       }
   $("opts").addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; C.options[b.dataset.opt] = b.dataset.variant;
@@ -1206,15 +1235,21 @@ const INLINE_BIN = "";
   ];
   const pickName = (r) => { const [, , base, sets] = PICKS.find((x) => x[0] === r), hit = [...base, ...sets.flatMap((x) => x[1])].find(([, h]) => h === wish(r)); return hit ? hit[0] : r === "roof" && wish(r) === wish("paint") ? "Same as the body" : "Custom " + wish(r); };
   function setPick(r, hex) { const same = wish("roof") === wish("paint"); C.colours[r] = hex.toLowerCase(); if (r === "paint" && same) C.colours.roof = C.colours.paint; }
+  const WHEEL_NAME = { split: "Split spoke", steel: "Steel", yspoke: "Y-spoke", ten: "Ten spoke" };
+  // the wheel designs as pictures, in the picked colour
+  const wheelDots = () => `<div class="set">Design</div><div class="wdots" role="group" aria-label="Wheel design">${Object.keys(OPTIONS.wheel_design.variants).map((v) => `<button data-design="${v}" aria-pressed="${C.options.wheel_design === v}">
+          <svg viewBox="-15.5 -15.5 31 31" aria-hidden="true"><circle r="15" fill="#1b1c1e"/><path d="${M.wheel_art[v]}" fill-rule="evenodd" fill="${wish("rim")}" stroke="#8a8f94" stroke-width=".35"/><circle r="4.9" fill="${wish("rim")}" stroke="#8a8f94" stroke-width=".5"/></svg>${WHEEL_NAME[v] || esc(v)}</button>`).join("")}</div>`;
   function renderPicks() {
     const dot = (r, [n, h]) => `<button style="background:${h}" data-pick="${r}" data-hex="${h}" title="${esc(n)}" aria-label="${esc(n)}" aria-pressed="${wish(r) === h}"></button>`;
     $("picks").innerHTML = PICKS.map(([r, label, base, sets]) => { const own = ![...base, ...sets.flatMap((x) => x[1])].some(([, h]) => h === wish(r)) && !(r === "roof" && wish(r) === wish("paint"));
       return `<section class="pick" aria-label="${label} color"><h3>${label}<span id="pn-${r}">${esc(pickName(r))}</span></h3>
         <div class="dots">${base.map((x) => dot(r, x)).join("")}<label title="Any color"${own ? ` class="on" style="background:${wish(r)}"` : ""}><input type="color" data-any="${r}" value="${wish(r)}" aria-label="Any color for the ${label.toLowerCase()}"></label></div>
         ${sets.map(([t, list]) => `<div class="set">${esc(t)}</div><div class="dots">${list.map((x) => dot(r, x)).join("")}</div>`).join("")}
-        ${r === "roof" ? `<button class="btn" data-pick="roof" data-hex="body" aria-pressed="${wish("roof") === wish("paint")}">Same as the body</button>` : ""}</section>`; }).join("");
+        ${r === "rim" ? wheelDots() : ""}${r === "roof" ? `<button class="btn" data-pick="roof" data-hex="body" aria-pressed="${wish("roof") === wish("paint")}">Same as the body</button>` : ""}</section>`; }).join("");
   }
-  $("picks").addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (!b) return; const r = b.dataset.pick, h = b.dataset.hex; setPick(r, h === "body" ? wish("paint") : h); configChanged();
+  $("picks").addEventListener("click", (e) => { const w = e.target.closest("[data-design]");
+    if (w) { C.options.wheel_design = w.dataset.design; configChanged(); $("picks").querySelector(`[data-design="${w.dataset.design}"]`).focus({ preventScroll: true }); return; }
+    const b = e.target.closest("[data-pick]"); if (!b) return; const r = b.dataset.pick, h = b.dataset.hex; setPick(r, h === "body" ? wish("paint") : h); configChanged();
     const again = $("picks").querySelector(`[data-pick="${r}"][data-hex="${h}"]`); if (again) again.focus({ preventScroll: true }); });
   $("picks").addEventListener("input", (e) => { const r = e.target.dataset.any; if (r) { setPick(r, e.target.value); recolor(); $("pn-" + r).textContent = "Custom " + e.target.value; } });
   $("picks").addEventListener("change", (e) => { if (e.target.dataset.any) configChanged(); });
@@ -1223,17 +1258,13 @@ const INLINE_BIN = "";
     for (let i = 1; i <= LAST_TAB; i++) $("pane" + i).hidden = i !== TAB;
     $("wback").hidden = TAB === 1; $("wnext").hidden = TAB === LAST_TAB; $("wnext").textContent = NEXT[TAB] || "";
     if (!$("picks").contains(document.activeElement) || document.activeElement.type !== "color") renderPicks();
-    document.querySelectorAll("#prSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bed === C.options.plate)));
-    $("bedNote").textContent = C.options.plate === "small" ? `For beds from 180 x 180 mm, like a Bambu A1 mini, and for anything under 250 mm, like a Prusa MK4 or an Ender 3. ${S.vehicle === "terra" ? "The chassis comes" : S.vehicle === "both" ? "Both chassis and the Traveler's body come" : "The chassis and the body come"} in two halves that you glue together.`
-      : "For beds of 250 x 250 mm and up, like the Bambu A1, P1, P2S and X1 or a Prusa XL. Every part prints in one piece.";
     document.querySelectorAll("#slSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.app === APP)));
     $("appNote").textContent = APP === "other" ? "For PrusaSlicer, Cura and the rest: a zip with one plain 3mf per plate and a list of the settings. PrusaSlicer reads the settings from the files, in the others you set them yourself."
-      + (C.options.lights === "ams" ? " In Cura, go back to Options and choose the paint pen for the lights: it does not see them as separate parts." : "")
+      + (C.options.lights === "ams" ? " Cura does not see the colored lights as separate parts: for Cura, go back to Options and answer No to the filament question." : "")
       : "One project file with every plate and all the settings. It should also open in slicers made from OrcaSlicer, like the ones from Creality, Elegoo, Anycubic and QIDI.";
     renderGet();
   }
   $("slSeg").onclick = (e) => { const b = e.target.closest("[data-app]"); if (b) { APP = b.dataset.app; renderWizard(); syncHash(); } };
-  $("prSeg").onclick = (e) => { const b = e.target.closest("[data-bed]"); if (b) { C.options.plate = b.dataset.bed; configChanged(); } };
   function goTab(t) { TAB = t; $("plates").hidden = true; renderWizard(); syncHash(); $("panel").scrollTop = 0; if (innerWidth <= 760) $("panel").scrollIntoView({ block: "start" }); }
   $("wsteps").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) goTab(+b.dataset.tab); };
   $("wback").onclick = () => goTab(TAB - 1); $("wnext").onclick = () => goTab(TAB + 1);
@@ -1241,15 +1272,22 @@ const INLINE_BIN = "";
   // the four picks name their filament in the 3mf: "Pacific Mist PETG"
   const kitOf = () => ({ ...exportConfig(), filaments: PICKS.map(([r, label]) => ({ name: /^(Custom|Same)/.test(pickName(r)) ? "" : pickName(r), label, colour: wish(r), material: C.material }))
     .map((f, i, a) => ({ ...f, name: f.name || (a.find((x) => x.name && x.colour === f.colour) || {}).name || `${f.label} color` })).filter((f, i, a) => a.findIndex((x) => x.colour === f.colour) === i) });
-  function packed(v) { const kit = kitOf(), pd = ScoutPack.forBed(PD, C.options.plate), its = ScoutPack.items(pd, kit, v); return { pd, its, plan: ScoutPack.plan(pd, its, kit.filaments) }; }
+  function packed(v) { const kit = kitOf(), its = ScoutPack.items(PD, kit, v); return { pd: PD, its, plan: ScoutPack.plan(PD, its, kit.filaments) }; }
+  // what the picks made one piece, in words
+  function together() {
+    const on = P.filter((p) => shownVehs().includes(p.vehicle) && inKit(p) && how(p)), has = (f) => on.some(f), L = [];
+    if (has((p) => how(p) === "same")) L.push("each wheel with its tire");
+    if (has((p) => how(p) === "ams")) L.push("the colored lights and logos with the parts they sit in");
+    return L.length ? `<p class="foot" style="margin:8px 0 0">Printed in one piece, so you have less to put together: ${L.join(", and ")}.</p>` : "";
+  }
   function renderGet() {
     if (busy) return;
     $("get").innerHTML = shownVehs().map((v) => {
       try {
-        const { its, plan } = lastPlan[v] = packed(v), g = P.filter((p) => p.vehicle === v && printed(p) && !bedOnly(p)).reduce((a, p) => a + gramsOf(p), 0);
+        const { its, plan } = lastPlan[v] = packed(v), g = P.filter((p) => p.vehicle === v && inKit(p) && (!how(p) || how(p) === "same") && !bedOnly(p)).reduce((a, p) => a + gramsOf(p), 0);
         return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${plan.plates.length} plates, ${its.length} pieces, at most ${Math.ceil(g / 10) * 10} g of filament</small></span><button class="btn primary" data-get="${v}">Download ${APP === "other" ? "zip" : "3mf"}</button></div>`;
       } catch (e) { return `<div class="one"><span><b>${esc(VNAME[v])}</b><small>${esc(e.message)}</small></span></div>`; }
-    }).join("") + `<button class="btn" id="platesBtn" style="margin-top:12px">See what is on each plate</button>`;
+    }).join("") + together() + `<button class="btn" id="platesBtn" style="margin-top:12px">See what is on each plate</button>`;
     $("platesBtn").onclick = () => { $("plates").hidden = false; renderPlates(); };
     if (!$("plates").hidden) renderPlates();
   }
@@ -1258,20 +1296,20 @@ const INLINE_BIN = "";
     $("platesBody").innerHTML = `<h3>What to do next</h3><ol>
         ${APP === "other" ? `<li>Unzip it and open the plates one at a time, with your own profiles for your printer and filament.</li>
         <li>Check the settings against READ_ME_FIRST.txt. It also says which color to load for each plate.${tpu ? " The tires are TPU." : ""}</li>`
-        : `<li>Open the file in Bambu Studio or OrcaSlicer. It starts out as a Bambu Lab ${C.options.plate === "small" ? "A1 mini" : "P2S"} with a 0.4 nozzle: if yours is another printer, choose it there. The parts keep their own layers, walls, infill and supports.</li>
+        : `<li>Open the file in Bambu Studio or OrcaSlicer. It starts out as a Bambu Lab P2S with a 0.4 nozzle: if yours is another printer, choose it there. The parts keep their own layers, walls, infill and supports.</li>
         <li>The filaments are set to Generic. Choose the brand you have, and match each one to the spool you load.${tpu ? " TPU goes on the outside spool, not through an AMS." : ""}</li>`}
         <li>Slice every plate and look for warnings before you print, above all on the body and the chassis.</li>
         <li>Print, then use Play build on this page to see the order the parts go together.</li></ol>`
       + shownVehs().map((v) => { const { its, plan } = lastPlan[v];
         return `<h3>${esc(VNAME[v])}</h3><table><thead><tr><th>Plate</th><th>Load</th><th>Parts</th></tr></thead><tbody>${plan.plates.map((q, i) => {
-          const n = new Map(); for (const k of q.items) { const l = its[k].label.replace(/ (FL|FR|RL|RR)\b/, ""); n.set(l, (n.get(l) || 0) + 1); }
+          const n = new Map(); for (const k of q.items) { const l = its[k].label.replace(/ (FL|FR|RL|RR)\b/, "") + (its[k].molds.some((m) => m.use === "same") ? " with its tire" : ""); n.set(l, (n.get(l) || 0) + 1); }
           return `<tr><td>${i + 1}</td><td>${q.used.map((s) => `<span class="sw" style="background:${plan.slots[s].split("|")[0]}"></span> ${esc(plan.slotNames[s])}`).join("<br>")}</td><td>${[...n].map(([l, c]) => esc(l) + (c > 1 ? ` x${c}` : "")).join(", ")}</td></tr>`; }).join("")}</tbody></table>`; }).join("");
   }
   $("platesClose").onclick = () => { $("plates").hidden = true; };
   $("get").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-get]"); if (!b || busy) return;
     const v = b.dataset.get, say = (t) => { $("getMsg").hidden = !t; $("getMsg").textContent = t; };
-    const other = APP === "other", base = `scout_${v}_kit${C.options.plate === "small" ? "_small_bed" : ""}`, name = base + (other ? "_plates.zip" : ".3mf");
+    const other = APP === "other", base = `scout_${v}_kit`, name = base + (other ? "_plates.zip" : ".3mf");
     busy = true; $("get").querySelectorAll("button").forEach((x) => { x.disabled = true; });
     try {
       const { pd, its, plan } = packed(v), need = ScoutPack.meshPaths(its).filter((p) => !MESH[p]); let got = 0;

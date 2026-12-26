@@ -18,10 +18,15 @@ const ScoutPack = (() => {
     for (const [k, o] of Object.entries(kit.options || {})) if (k in opt) opt[k] = typeof o === "string" ? o : o.choice;
     const colours = kit.colours || {}, partColours = kit.part_colours || {}, partMats = kit.part_materials || {};
     const chosen = (q) => Object.entries({ ...(q.option ? { [q.option]: q.variant } : {}), ...q.needs }).every(([k, v]) => opt[k] === v);
-    const colour = (q) => (partColours[q.id] || colours[q.filament] || P.filament[q.filament]).toLowerCase();
+    const role = (q) => (q.filament === "tpu" && q.material !== "TPU" && !colours.tpu ? "black" : q.filament);      // a rigid tyre: the kit's black
+    const colour = (q) => (partColours[q.id] || colours[role(q)] || P.filament[role(q)]).toLowerCase();
     const material = (q) => { const m = partMats[q.id] || kit.material; return q.materials.includes(m) ? m : q.material; };
-    const how = (q) => (q.mold && opt.lights !== "separate" ? opt.lights : "");
     const V = P.vehicles[vehicle], byId = Object.fromEntries(V.parts.map((q) => [q.id, q])), out = [];
+    // does it print as a piece of a bigger part? the same rule as moulded() in build.py: "ams" own colour, "paint" the host's, "same" they match anyway
+    const like = (a, b) => colour(a) === colour(b) && material(a) === material(b);
+    const how = (q) => { if (!q.mold) return ""; const w = q.mold.when;
+      if (w === "same") return opt.wheels === "one" && V.parts.every((p) => !(p.mold && p.stl === q.stl && chosen(p)) || like(p, byId[p.mold.host])) ? "same" : "";
+      return opt.lights === "separate" || (w === "ams" && opt.lights !== "ams") ? "" : opt.lights; };
     for (const d of V.files) {
       const use = V.parts.filter((q) => q.stl === d.stl && chosen(q) && !how(q));
       if (!use.length) continue;
@@ -35,7 +40,11 @@ const ScoutPack = (() => {
   const key = (colour, material) => colour + "|" + material;
   const ownKey = (it) => key(it.colour, it.material);
   // the moulded-in lights an object is really printed with: [mold, slot]
-  const inserts = (it) => it.molds.filter((m) => m.use === "ams" || m.paint).map((m) => [m, m.use === "ams" ? key(m.colour, it.material) : ownKey(it)]);
+  // (fill: the host's own colour behind a coloured skin; it comes first, the skin wins where they overlap)
+  const inserts = (it) => it.molds.flatMap((m) => [...(m.use === "ams" && m.fill ? [[{ ...m, ...m.fill, lines: {}, filament: it.filament, label: m.label + ", backing" }, ownKey(it)]] : []),
+    ...(m.use !== "paint" || m.paint ? [[m, m.use === "ams" ? key(m.colour, it.material) : ownKey(it)]] : [])]);
+  // the object with everything that prints on it: a tyre is wider than the rim that carries it
+  const outline = (it) => { const bs = [it.box, ...inserts(it).map(([m]) => m.box)]; return [0, 1].map((e) => [0, 1, 2].map((c) => (e ? Math.max : Math.min)(...bs.map((b) => b[e][c])))); };
   function slotName(P, names, k, role) {
     const mat = k.split("|")[1];
     if (names[k]) { const own = clean(names[k].replace(/[^ -~]/g, "-")); return own.toLowerCase().includes(mat.toLowerCase()) ? own : `${own} ${mat}`; }
@@ -111,7 +120,7 @@ const ScoutPack = (() => {
     for (const it of its) { const k = ownKey(it); role[k] ??= it.filament; if (!slots.includes(k)) slots.push(k); }
     const own = slots.length;                         // slots with plates of their own; the lights' colours may add more behind them
     for (const it of its) for (const [m, k] of inserts(it)) { role[k] ??= m.filament; if (!slots.includes(k)) slots.push(k); }
-    const box = its.map((it) => bounds(it.box)), plates = [], at = [];
+    const box = its.map((it) => bounds(outline(it))), plates = [], at = [];
     for (let s = 0; s < own; s++) {
       const idx = its.map((_, i) => i).filter((i) => ownKey(its[i]) === slots[s]);
       for (const [where, spot] of platesOf(N, idx, its, box)) {
@@ -140,14 +149,6 @@ const ScoutPack = (() => {
   }
   const IDENT = '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n';
   const stat = (n) => `      <mesh_stat face_count="${n}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n`;
-
-  // the settings for a print bed size (kit option "plate"): the bed's numbers, and its printer's settings over the kit's own
-  function forBed(P, size) {
-    const { printer: m, filaments = P.filaments, ...num } = P.beds[size]; P = { ...P, filaments, numbers: { ...P.numbers, ...num } }; if (!m) return P;
-    const s = { ...P.settings, ...m.set };
-    for (const k of m.drop) delete s[k];
-    return { ...P, settings: s };
-  }
 
   // mm3 purged when the colour changes from a to b: the same rule as flush() in tools/make_3mf.py
   const lum = (c) => 2126 * parseInt(c.slice(1, 3), 16) + 7152 * parseInt(c.slice(3, 5), 16) + 722 * parseInt(c.slice(5, 7), 16);
@@ -182,7 +183,7 @@ const ScoutPack = (() => {
       for (const [k, [mo, slot]] of inserts(it).entries()) {
         const q = meshes[mo.mesh], eid = 200000 + 100 * i + k;
         files.push([eid, oid]); await zip.add(`3D/Objects/object_${eid}.model`, meshXml(ns, eid, q, sh));
-        extra.push(`    <part id="${eid}" subtype="normal_part">\n      <metadata key="name" value="${clean(mo.label)}"/>\n${IDENT}      <metadata key="extruder" value="${pl.slots.indexOf(slot) + 1}"/>\n${stat(q.f.length / 3)}    </part>\n`);
+        extra.push(`    <part id="${eid}" subtype="normal_part">\n      <metadata key="name" value="${clean(mo.label)}"/>\n${IDENT}      <metadata key="extruder" value="${pl.slots.indexOf(slot) + 1}"/>\n${Object.entries(mo.lines).map(([a, b]) => `      <metadata key="${a}" value="${b}"/>\n`).join("")}${stat(q.f.length / 3)}    </part>\n`);
       }
       build_.push(`  <item objectid="${oid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 ${(ox + cx).toFixed(4)} ${(oy + cy).toFixed(4)} 0" printable="1"/>`);
       const label = (it.label || it.stl).replace(/"/g, "'").replace(/&/g, "and").replace(/[<>:;/\\|?*]/g, "-");
@@ -210,7 +211,8 @@ const ScoutPack = (() => {
   // PrusaSlicer also reads Metadata/Slic3r_PE_model.config: which triangles are which light, and settings per object. The others ignore it.
   // (without the Version3mf tag it reads that too, but puts the lights at the corner of the bed and the part in its place)
   const PRUSA = { layer_height: "layer_height", wall_loops: "perimeters", top_shell_layers: "top_solid_layers", bottom_shell_layers: "bottom_solid_layers", sparse_infill_density: "fill_density", sparse_infill_pattern: "fill_pattern",
-    outer_wall_speed: "external_perimeter_speed", inner_wall_speed: "perimeter_speed", sparse_infill_speed: "infill_speed", internal_solid_infill_speed: "solid_infill_speed",
+    wall_generator: "perimeter_generator", min_bead_width: "min_bead_width", wall_transition_angle: "wall_transition_angle", outer_wall_line_width: "external_perimeter_extrusion_width", inner_wall_line_width: "perimeter_extrusion_width",
+    top_surface_line_width: "top_infill_extrusion_width", outer_wall_speed: "external_perimeter_speed", inner_wall_speed: "perimeter_speed", sparse_infill_speed: "infill_speed", internal_solid_infill_speed: "solid_infill_speed",
     brim_type: "brim_type", brim_width: "brim_width", brim_object_gap: "brim_separation", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter" };
   const solid = (it) => ownSettings({}, it).sparse_infill_density === "100%";
   const plateFile = (pl, k) => `plate_${String(k + 1).padStart(2, "0")}_${clean(pl.plates[k].name).replace(/[^A-Za-z0-9]+/g, "_")}.3mf`;
@@ -221,17 +223,17 @@ const ScoutPack = (() => {
     for (const on of objs.values()) {
       const it = its[on[0]], b = pl.box[on[0]], sh = [-(b.lo[0] + b.hi[0]) / 2, -(b.lo[1] + b.hi[1]) / 2, -b.lo[2]], v = [], f = [], vols = []; id++;
       let nv = 0, nf = 0;
-      for (const [m, label, slot] of [[meshes[it.mesh], it.label, ownKey(it)], ...inserts(it).map(([mo, s]) => [meshes[mo.mesh], mo.label, s])]) {
+      for (const [m, label, slot, lines] of [[meshes[it.mesh], it.label, ownKey(it), {}], ...inserts(it).map(([mo, s]) => [meshes[mo.mesh], mo.label, s, mo.lines])]) {
         for (let i = 0; i < m.v.length; i += 3) v.push(`<vertex x="${(m.v[i] + sh[0]).toFixed(5)}" y="${(m.v[i + 1] + sh[1]).toFixed(5)}" z="${(m.v[i + 2] + sh[2]).toFixed(5)}"/>`);
         for (let i = 0; i < m.f.length; i += 3) f.push(`<triangle v1="${m.f[i] + nv}" v2="${m.f[i + 1] + nv}" v3="${m.f[i + 2] + nv}"/>`);
-        const n = m.f.length / 3; vols.push([nf, nf + n - 1, clean(label), at.used.indexOf(pl.slots.indexOf(slot)) + 1]); nv += m.v.length / 3; nf += n;
+        const n = m.f.length / 3; vols.push([nf, nf + n - 1, clean(label), at.used.indexOf(pl.slots.indexOf(slot)) + 1, lines]); nv += m.v.length / 3; nf += n;
       }
       res.push(`  <object id="${id}" name="${clean(it.label)}" type="model"><mesh><vertices>${v.join("")}</vertices><triangles>${f.join("")}</triangles></mesh></object>\n`);
       for (const i of on) items_.push(`  <item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${pl.at[i][1].toFixed(4)} ${pl.at[i][2].toFixed(4)} 0"/>\n`);
       const own = Object.entries(ownSettings(P, it)).filter(([key]) => PRUSA[key]).map(([key, x]) => [PRUSA[key], x]);
       if (it.supports) own.push(["support_material", "1"], ["support_material_auto", "1"], ["support_material_style", "organic"]);
       conf.push(` <object id="${id}" instances_count="${on.length}">\n${[["name", clean(it.label)], ["seam_position", "rear"], ...own].map(([key, x]) => `  <metadata type="object" key="${key}" value="${x}"/>\n`).join("")}`
-        + vols.map(([a, z, label, e]) => `  <volume firstid="${a}" lastid="${z}">\n   <metadata type="volume" key="name" value="${label}"/>\n   <metadata type="volume" key="volume_type" value="ModelPart"/>\n${at.used.length > 1 ? `   <metadata type="volume" key="extruder" value="${e}"/>\n` : ""}  </volume>\n`).join("") + " </object>\n");
+        + vols.map(([a, z, label, e, lines]) => `  <volume firstid="${a}" lastid="${z}">\n   <metadata type="volume" key="name" value="${label}"/>\n   <metadata type="volume" key="volume_type" value="ModelPart"/>\n${at.used.length > 1 ? `   <metadata type="volume" key="extruder" value="${e}"/>\n` : ""}${Object.entries(lines).map(([key, x]) => `   <metadata type="volume" key="${PRUSA[key]}" value="${x}"/>\n`).join("")}  </volume>\n`).join("") + " </object>\n");
     }
     const zip = new Zip(), X = '<?xml version="1.0" encoding="UTF-8"?>\n';
     await zip.add("[Content_Types].xml", `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n <Default Extension="config" ContentType="text/xml"/>\n</Types>`);
@@ -251,7 +253,7 @@ const ScoutPack = (() => {
       "  Supports          only for the parts marked SUPPORTS: tree (organic), also on the part itself", `                    for overhangs flatter than ${q.support_threshold_angle} degrees (Cura counts the other way: ${90 - q.support_threshold_angle})`,
       `                    branches ${q.tree_support_branch_diameter_organic} mm thick, gap ${q.support_top_z_distance} mm above and ${q.support_bottom_z_distance} mm below`, "  Seam              at the back", `  Plate needed      ${P.numbers.BED} x ${P.numbers.BED} mm or a little less: nothing is closer than ${P.numbers.EDGE} mm to the edge`, "");
     if (multi) L.push("COLORS ON ONE PLATE", "The small lights and letters are printed into the parts in their own color. PrusaSlicer shows them as parts with their own extruder number, as listed below;",
-      "put its wipe tower in a free place on the plate. Purge at least 280 mm3 per color change, or dark bands show on a light body.", "In a slicer that shows only one part, choose \"paint pen\" under Lights on the page instead and color them with a paint pen.", "");
+      "put its wipe tower in a free place on the plate. Purge at least 280 mm3 per color change, or dark bands show on a light body.", "In a slicer that shows only one part, answer No to the filament question on the page's Options step and make the kit again.", "");
     L.push("PLATES");
     pl.plates.forEach((x, k) => {
       L.push(`${plateFile(pl, k)}`, `  Load: ${x.used.map((u, n) => `${x.used.length > 1 ? `${n + 1} = ` : ""}${pl.slotNames[u]} (${pl.slots[u].split("|")[0]})`).join(", ")}`);
@@ -303,6 +305,6 @@ const ScoutPack = (() => {
     return { v, f };
   }
   const meshPaths = (its) => [...new Set(its.flatMap((it) => [it.mesh, ...inserts(it).map(([m]) => m.mesh)]))];
-  return { items, plan, build, plain, mesh, meshPaths, settings, forBed };
+  return { items, plan, build, plain, mesh, meshPaths, settings };
 })();
 if (typeof module !== "undefined") module.exports = ScoutPack;

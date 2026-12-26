@@ -2,25 +2,25 @@
 
 **Try it: https://natefox.github.io/scout-kit-builder/**
 
-A one-page website for building your own 1:24 scale Scout Traveler or Terra. Pick the colors, the options and your print bed size, look at the truck
-in 3D, and download print-ready plates, laid out and grouped by color. It works with Bambu Studio, OrcaSlicer and PrusaSlicer, and there are plain files
+A one-page website for building your own 1:24 scale Scout Traveler or Terra. Pick the colors, the wheels and the options, look at the truck in 3D,
+and download print-ready plates, laid out and grouped by color. It works with Bambu Studio, OrcaSlicer and PrusaSlicer, and there are plain files
 for the others.
 
 Everything runs in your browser. Nothing is uploaded.
 
 ## Printing a kit
 
-1. Choose the print bed size on the page:
-   - **Large, 250 x 250 mm and up:** every part prints in one piece.
-   - **Small, 180 x 180 mm and up:** the chassis, and the Traveler's body, come in two halves that you glue together.
+1. Check your print bed: you need 250 x 250 mm or bigger, like the Bambu A1, P1, P2S and X1 or a Prusa XL. The body and the chassis are too long for less.
 2. Choose your slicer:
-   - **Bambu Studio / Orca:** one 3mf project with every plate and all the settings. It starts out as a Bambu Lab P2S (small beds: A1 mini) with a 0.4 nozzle
+   - **Bambu Studio / Orca:** one 3mf project with every plate and all the settings. It starts out as a Bambu Lab P2S with a 0.4 nozzle
      and Generic filaments. Choose your own printer and filament there. The parts keep their own layers, walls, infill and supports.
    - **PrusaSlicer / Other:** a zip with one plain 3mf per plate and READ_ME_FIRST.txt, which lists the settings and the colors to load. PrusaSlicer reads the
      settings from the files. In any other slicer, set them yourself.
 3. Match the colors in the file to the spools you load. TPU (the tires) goes on the outside spool, not through an AMS.
 4. Slice every plate and look for warnings before you print, above all on the body and the chassis.
 5. Use "Play build" on the page to see the order the parts go together.
+
+There are four wheel designs to pick from, under the wheel color: split six-spoke, slotted steel, Y-spoke and ten-spoke. They all fit the same truck and tires.
 
 No AMS or other multi-color unit? Choose "paint pen" under Lights and color the small lights by hand.
 
