@@ -170,6 +170,8 @@ const ScoutPack = (() => {
   }
 
   // the main settings are on every part too: a slicer that is told to use another printer loads that printer's process, but a part keeps its own
+  // a part that wants no purging into its support towers also gets them in its own color (tools/make_3mf.py one_color)
+  const oneColor = (it, slot) => (it.process.flush_into_support === "0" ? { support_filament: slot, support_interface_filament: slot } : {});
   const ownSettings = (P, it) => ({ ...P.on_parts, ...(it.supports ? P.on_supported : {}), ...it.process });
 
   async function build(P, its, meshes, pl, progress = () => {}) {
@@ -189,7 +191,7 @@ const ScoutPack = (() => {
       const label = (it.label || it.stl).replace(/"/g, "'").replace(/&/g, "and").replace(/[<>:;/\\|?*]/g, "-");
       objs.push(`  <object id="${oid}">\n    <metadata key="name" value="${it.stl}"/>\n    <metadata key="extruder" value="${pl.slots.indexOf(ownKey(it)) + 1}"/>\n    <metadata face_count="${nf}"/>\n`
         + (it.supports ? '    <metadata key="enable_support" value="1"/>\n    <metadata key="support_type" value="tree(auto)"/>\n' : "")
-        + Object.entries(ownSettings(P, it)).map(([k, v]) => `    <metadata key="${k}" value="${v}"/>\n`).join("")
+        + Object.entries({ ...ownSettings(P, it), ...oneColor(it, pl.slots.indexOf(ownKey(it)) + 1) }).map(([k, v]) => `    <metadata key="${k}" value="${v}"/>\n`).join("")
         + `    <part id="${mid}" subtype="normal_part">\n      <metadata key="name" value="${label}"/>\n${IDENT}${stat(nf)}    </part>\n${extra.join("")}  </object>`);
       progress((i + 1) / its.length);
     }
@@ -213,7 +215,7 @@ const ScoutPack = (() => {
   const PRUSA = { layer_height: "layer_height", wall_loops: "perimeters", top_shell_layers: "top_solid_layers", bottom_shell_layers: "bottom_solid_layers", sparse_infill_density: "fill_density", sparse_infill_pattern: "fill_pattern",
     wall_generator: "perimeter_generator", min_bead_width: "min_bead_width", wall_transition_angle: "wall_transition_angle", outer_wall_line_width: "external_perimeter_extrusion_width", inner_wall_line_width: "perimeter_extrusion_width",
     top_surface_line_width: "top_infill_extrusion_width", outer_wall_speed: "external_perimeter_speed", inner_wall_speed: "perimeter_speed", sparse_infill_speed: "infill_speed", internal_solid_infill_speed: "solid_infill_speed",
-    brim_type: "brim_type", brim_width: "brim_width", brim_object_gap: "brim_separation", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter" };
+    brim_type: "brim_type", brim_width: "brim_width", brim_object_gap: "brim_separation", support_threshold_angle: "support_material_threshold", support_top_z_distance: "support_material_contact_distance", support_bottom_z_distance: "support_material_bottom_contact_distance", tree_support_branch_diameter_organic: "support_tree_branch_diameter", tree_support_branch_diameter_angle: "support_tree_branch_diameter_angle", support_object_xy_distance: "support_material_xy_spacing" };
   const solid = (it) => ownSettings({}, it).sparse_infill_density === "100%";
   const plateFile = (pl, k) => `plate_${String(k + 1).padStart(2, "0")}_${clean(pl.plates[k].name).replace(/[^A-Za-z0-9]+/g, "_")}.3mf`;
   async function plainPlate(P, its, meshes, pl, k) {
@@ -251,7 +253,7 @@ const ScoutPack = (() => {
       "SETTINGS", "  Nozzle            0.4 mm", `  Layer height      ${s.layer_height} mm, first layer ${P.settings.initial_layer_print_height} mm`, `  Walls             ${s.wall_loops}`, `  Top / bottom      ${s.top_shell_layers} / ${s.bottom_shell_layers} layers`,
       `  Infill            ${s.sparse_infill_density} ${s.sparse_infill_pattern}, and 100% for the parts marked SOLID`, "  Brim              none, but for the parts marked BRIM (outside only)",
       "  Supports          only for the parts marked SUPPORTS: tree (organic), also on the part itself", `                    for overhangs flatter than ${q.support_threshold_angle} degrees (Cura counts the other way: ${90 - q.support_threshold_angle})`,
-      `                    branches ${q.tree_support_branch_diameter_organic} mm thick, gap ${q.support_top_z_distance} mm above and ${q.support_bottom_z_distance} mm below`, "  Seam              at the back", `  Plate needed      ${P.numbers.BED} x ${P.numbers.BED} mm or a little less: nothing is closer than ${P.numbers.EDGE} mm to the edge`, "");
+      `                    branches ${q.tree_support_branch_diameter_organic} mm thick (6 mm for the body and the bed), gap ${q.support_top_z_distance} mm above and ${q.support_bottom_z_distance} mm below`, "  Seam              at the back", `  Plate needed      ${P.numbers.BED} x ${P.numbers.BED} mm or a little less: nothing is closer than ${P.numbers.EDGE} mm to the edge`, "");
     if (multi) L.push("COLORS ON ONE PLATE", "The small lights and letters are printed into the parts in their own color. PrusaSlicer shows them as parts with their own extruder number, as listed below;",
       "put its wipe tower in a free place on the plate. Purge at least 280 mm3 per color change, or dark bands show on a light body.", "In a slicer that shows only one part, answer No to the filament question on the page's Options step and make the kit again.", "");
     L.push("PLATES");
